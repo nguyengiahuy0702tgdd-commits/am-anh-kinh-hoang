@@ -5311,7 +5311,7 @@ function buildV14Textures() {
 
 // ---------- 1. CẢNH BÁO TRƯỚC KHI VÀO GAME ----------
 function showWarning() {
-  if (/nowarn/.test(location.search) || $("warnScr")) return;
+  if (/nowarn/.test(location.search) || $("warnScr") || window.__aakhWarnDone) return; window.__aakhWarnDone = true;
   const st = document.createElement("style"); st.textContent = `
 #warnScr{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a0204 0%,#060001 70%,#000 100%);color:#d8cfc4;font-family:inherit;transition:opacity .9s;cursor:pointer}
 #warnScr.out{opacity:0;pointer-events:none}
@@ -5604,11 +5604,14 @@ function startMenuMusic() { try { ensureAudio(); if (!S.started && !Music.cfg) M
 { const once = () => { if (!$("warnScr")) startMenuMusic(); removeEventListener("pointerdown", once, true); removeEventListener("keydown", once, true); };
   addEventListener("pointerdown", once, true); addEventListener("keydown", once, true); }
 // Về menu chính (thoát map / thắng / thua): tải lại trang nhưng đánh dấu để không hiện cảnh báo nữa
-function markWarned() { try { window.name = "aakh-warned"; } catch (e) {} try { sessionStorage.setItem("aakh-warned", "1"); } catch (e) {} try { localStorage.setItem("aakh-warned", "1"); } catch (e) {} }
+function markWarned() { try { window.name = "aakh-warned"; } catch (e) {} try { localStorage.setItem("aakh-warnT", String(Date.now())); } catch (e) {} try { sessionStorage.setItem("aakh-warned", "1"); } catch (e) {} try { localStorage.setItem("aakh-warned", "1"); } catch (e) {} }
 function backToMenu() { markWarned(); try { if (location.hash !== "#menu") location.hash = "menu"; } catch (e) {} location.reload(); }
 const _showWarning = showWarning;
 showWarning = function () {
-  let seen = /replay=/.test(location.search) || location.hash === "#menu" || /aakh-warned/.test(window.name || "");   // quay về menu từ một map: không hiện lại cảnh báo try { seen = seen || sessionStorage.getItem("aakh-warned") === "1" || localStorage.getItem("aakh-warned") === "1"; } catch (e) {}   // chỉ hiện ở lần đầu tiên mở game
+  let seen = window.__aakhWarnShown || /replay=/.test(location.search) || location.hash === "#menu" || /aakh-warned/.test(window.name || "");   // quay về menu từ một map: không hiện lại cảnh báo
+  try { seen = seen || sessionStorage.getItem("aakh-warned") === "1"; } catch (e) {}
+  try { seen = seen || Date.now() - (+localStorage.getItem("aakh-warnT") || 0) < 6 * 3600e3; } catch (e) {}   // đã xem trong 6 tiếng gần đây → không hiện lại   // mỗi lần mở game chỉ hiện cảnh báo 1 lần
+  window.__aakhWarnShown = true;
   if (seen) return; _showWarning();
   const el = $("warnScr"); if (!el) return;
   const fin = () => { markWarned(); startMenuMusic(); };
@@ -5868,10 +5871,10 @@ function wxTick(dt) {
   if (cfg.storm && t > WX.next) {   // tia chớp: lóe 2–3 lần rồi sấm rền theo sau
     WX.next = t + (F.outdoor ? 25 : 40) + Math.random() * 45; const n = 2 + Math.floor(Math.random() * 2), dist = .5 + Math.random() * 3;
     WX.seq = []; let tt = t; for (let i = 0; i < n; i++) { WX.seq.push([tt, .5 + Math.random() * .5]); tt += .06 + Math.random() * .14; }
-    thunder(dist, (F.outdoor ? .55 : .3) * (1.2 - dist / 4) * cfg.storm);
+    thunder(dist, (F.outdoor ? .3 : .16) * (1.2 - dist / 4) * cfg.storm);
   }
   let fl = 0; if (WX.seq) for (const [st, a] of WX.seq) { const k = t - st; if (k >= 0 && k < .25) fl = Math.max(fl, a * (1 - k / .25)); }
-  WX.flash = fl;
+  WX.flash = fl * .55;   // chớp dịu hơn, đỡ chói mắt
 }
 function wxDraw(v, eye, fw, dt) {
   if (!WX.cfg || SET.quality === "nhanh") return; const cfg = WX.cfg, rl = Math.hypot(fw[0], fw[2]) || 1, rx = -fw[2] / rl, rz = fw[0] / rl, nrm = [-fw[0], -fw[1], -fw[2]], d = dt || .016;
@@ -5963,7 +5966,7 @@ function saveSet() { try { localStorage.setItem(SKEY, JSON.stringify(SET)); } ca
 let BUS = null;
 function applySet() {
   if (BUS) { BUS.master.gain.value = SET.master / 100; BUS.music.gain.value = SET.music / 100 * .9; BUS.sfx.gain.value = SET.sfx / 100; }
-  SCALE = RESO[SET.quality][1]; resize(); if (SET.quality === "sieu") SCALE = Math.max(1, Math.min(2, 3840 / Math.max(1, cv.width))); PERF.base = null; $("fps").classList.toggle("hidden", !SET.fps);
+  SCALE = RESO[SET.quality][1]; resize(); if (SET.quality === "sieu") SCALE = Math.max(1, Math.min(1.5, 2880 / Math.max(1, cv.width))); PERF.base = null; $("fps").classList.toggle("hidden", !SET.fps);
 }
 const SETTINGS_UI = [
   ["Âm lượng tổng", "master", "range", 0, 100], ["Nhạc nền", "music", "range", 0, 100], ["Hiệu ứng âm thanh", "sfx", "range", 0, 100],
@@ -6219,7 +6222,7 @@ function startGame(seed) {
     MD = MAPDEFS[MAPID]; setupPuzzles(); Object.assign(S, MD.state ? MD.state() : {});
     buildTextures(); MD.tex.forEach(fn => fn()); if (!T.stoneW) buildCastleTextures(); buildArchTextures(); buildTaskTextures(); buildPeopleTextures(); buildPropTextures(); buildWebTextures(); buildFxTextures(); buildRealTextures(); buildV13Textures(); buildV14Textures(); buildV15Textures(); buildV16Textures(); buildV18Textures();
     MD.build(); extendMaps(); ({ NAMES, ACTIONS, SPRITE_ACTS, SPRITE_NAMES, GOALS } = MD); WALL_TEX = MD.wallTex;
-    SCALE = RESO[SET.quality][1]; if (SET.quality === "sieu") SCALE = Math.max(1, Math.min(2, 3840 / Math.max(1, cv.width))); initGL(); uploadTextures();
+    SCALE = RESO[SET.quality][1]; if (SET.quality === "sieu") SCALE = Math.max(1, Math.min(1.5, 2880 / Math.max(1, cv.width))); initGL(); uploadTextures();
     MD.start(); refreshWalls(); player.hp = D.hp;
     ["mapSel", "loading"].forEach(id => show(id, false)); ["hudx", "msg"].forEach(id => show(id)); BG.on = false; $("bg").style.display = "none"; $("menuFx").style.display = "none";
     setupCoop(); setupTasks(); setupSpiders(); setupWatchers(); setupCritters(); windSetup(); setupRats(); wxStart(); Math.random = _rnd; S.paused = true; startAudio(); requestAnimationFrame(loop);
@@ -7940,7 +7943,7 @@ if (PV_ID) {
   document.head.appendChild(st);
   const fade = document.createElement("div"); fade.id = "pvFade"; Object.assign(fade.style, { position: "fixed", inset: 0, background: "#000", opacity: 1, pointerEvents: "none", zIndex: 999 }); document.body.appendChild(fade);
   const post = m => { try { parent.postMessage({ pv: m, map: PV_ID }, "*"); } catch (e) {} };
-  SET.quality = "nhanh"; SET.fx = false; try { resize(); } catch (e) {}   // chỉ đổi trong khung này, không lưu
+  SET.quality = "nhanh"; SET.fx = false; SET.g3d = "off"; try { resize(); } catch (e) {}   // chỉ đổi trong khung này, không lưu
   if (MAPDEFS[PV_ID]) MAPID = PV_ID;
   playStory = () => {}; playCutscene = () => {};
   let shots = null, si = 0, st0 = 0, frames = 0, acc = 0, lastN = 0, muted = false;
@@ -7982,6 +7985,7 @@ if (PV_ID) {
   const kill = fr => { if (fr) { fr.remove(); } };
   const killAll = () => { kill(PV.cur); kill(PV.next); PV.cur = PV.next = null; };
   const spawn = map => {
+    if (map === "school") { killAll(); return; }   // map trường quá nặng để chạy nền menu — dùng nền tĩnh, đỡ nóng máy
     kill(PV.next);
     const fr = document.createElement("iframe"); fr.map = map; fr.tabIndex = -1; fr.setAttribute("aria-hidden", "true");
     fr.src = location.href.split("#")[0].split("?")[0] + "?nowarn&preview=" + map;
@@ -8327,6 +8331,7 @@ gameStep = (orig => function (dt) {
   });
   let from = null; try { from = sessionStorage.getItem("aakh-g3dlost"); sessionStorage.removeItem("aakh-g3dlost"); } catch (e) {}
   if (!from) return;
+  try { if (sessionStorage.getItem("aakh-g3dnote")) return; sessionStorage.setItem("aakh-g3dnote", "1"); } catch (e) {}   // chỉ báo 1 lần
   const el = document.createElement("div");
   el.textContent = from === "hi"
     ? "Card đồ họa bị quá tải ở mức 3D \"Siêu nét\" nên game đã tự chuyển sang mức \"Bật\". Bạn vẫn đổi lại được trong Cài đặt."
@@ -11919,7 +11924,7 @@ if (typeof SCAN_SURF !== "undefined") Object.assign(SCAN_SURF, { scTile: "floor_
 if (typeof SCAN_MODELS !== "undefined") Object.assign(SCAN_MODELS, { schoolDesk: "SchoolDesk_01", plant: "potted_plant_01" });
 if (typeof SCAN_MAP_LAYOUT !== "undefined") SCAN_MAP_LAYOUT.school = {
   sc_plant: { a: "center", p: [["plant", 0, 0, 0]] }, sc_cab: { a: "wall", fit: 1, p: [["pcab", 0, 0, 0]] },
-  sc_desk: { a: "center", p: [["schoolDesk", -.33, -.05, 0], ["schoolDesk", .33, -.05, 0], ["chair", -.33, .48, Math.PI], ["chair", .33, .48, Math.PI]] },
+
   sc_tdesk: { a: "center", fit: 1, p: [["metalDesk", 0, 0, 0]] }, sc_chair: { a: "center", fit: 1, p: [["chair2", 0, 0, 0]] },
   sc_ltable: { a: "center", fit: 1, p: [["woodT", 0, 0, 0], ["chair", 0, -.75, 0], ["chair", 0, .75, Math.PI]] },
   r_bedS: { a: "wall", fit: 1, p: [["daybed", 0, 0, 0]] }, r_clockW: { a: "mount", y: H => Math.min(1.9, H - .5), p: [["wclock", 0, 0, 0]] },
