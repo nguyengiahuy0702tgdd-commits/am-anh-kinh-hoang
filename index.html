@@ -3340,7 +3340,10 @@ setInterval(() => {
 const XSp = (X, px, py, pz, sx, sy, sz) => ({ p: (x, y, z) => X.p(px + (x - px) * sx, py + (y - py) * sy, pz + (z - pz) * sz), n: (x, y, z) => X.n(x / sx, y / sy, z / sz) });
 function limb(v, J, x, z, yTop, yBot, rTop, rBot, m, seg = 9) { pcyl(v, J, x, z, yBot, yTop, rBot, rTop, seg, m, m); }
 // Cơ thể người theo tỉ lệ thật (đơn vị mét, cao ~1,78) — thu nhỏ bằng tham số k của XF
+let CREEP_ON = 0;   // bản 84: dáng ma "dị dạng" — tay dài chấm gối, cổ dài ngoẹo, móng dài, lưng còng
 function humanoid(v, X, o, a = {}) {
+  const cr = o.creep ?? CREEP_ON; if (cr) { a = Object.assign({}, a); a.hunch = (a.hunch || 0) + .1 * cr; a.headAz = (a.headAz || 0) + .38 * cr; a.headAx = (a.headAx || 0) + .12 * cr; }
+  const ae = .14 * cr, fe = .3 * cr, nk = .08 * cr;
   const w = o.slim ?? 1, sk = o.skin || T.skinA, top = o.top || T.coatT, bot = o.bottom || T.jeansT, shoe = o.shoe || T.dark, sw = a.sw || 0, sit = a.sit || 0;
   for (const sx of [-1, 1]) {   // chân: đùi – gối – cẳng – bàn chân
     const hx = sx * .095, L = XL(X, hx, .92, 0, sit ? -1.45 : -sw * sx, sx * .015);
@@ -3358,8 +3361,8 @@ function humanoid(v, X, o, a = {}) {
   if (o.belly) psphere(v, XSp(B, 0, 1.1, .05, 1.05, 1, .95), 0, 1.1, .07, .22, 12, top);
   if (o.apron) pbox(v, B, -.2, .55, .13 + (o.belly ? .13 : 0), .2, 1.36, .15 + (o.belly ? .13 : 0), o.apron);
   if (o.collar) pcyl(v, B, 0, 0, 1.4, 1.47, .09, .075, 10, o.collar, o.collar);
-  limb(v, B, 0, 0, 1.58, 1.42, .046 * w, .054 * w, o.neck || sk);
-  const H = XL(B, 0, 1.52, 0, a.headAx || 0, a.headAz || 0);
+  limb(v, B, 0, 0, 1.58 + nk, 1.42, .046 * w * (1 - cr * .3), .054 * w, o.neck || sk);
+  const H0 = XL(B, 0, 1.52 + nk, 0, a.headAx || 0, a.headAz || 0), H = nk ? { p: (x, y, z) => H0.p(x, y + nk, z), n: H0.n } : H0;
   if (o.mask) { psphere(v, H, 0, 1.67, .01, .135, 12, o.mask, 1.12); pcyl(v, H, 0, .01, 1.53, 1.6, .1, .095, 10, T.rope || T.dark, T.rope || T.dark); }
   else {
     psphere(v, H, 0, 1.64, .012, .112, 14, o.face, 1.18);
@@ -3370,16 +3373,18 @@ function humanoid(v, X, o, a = {}) {
       if (o.faceHair) for (const x of [-.075, -.04, -.01, .025, .06]) pbox(v, XL(H, x, 1.74, .12, Math.sin(t * 1.6 + x * 30) * .04), x - .016, 1.34 + Math.abs(x) * 1.6, .108, x + .016, 1.74, .126, o.hair);
     }
   }
+  if (o.band) { pcyl(v, H, 0, .012, 1.67, 1.71, .123, .123, 14, o.band, null); for (const sx of [-1, 1]) pbox(v, XL(H, sx * .03, 1.69, -.12, .25 + Math.sin(t * 2 + sx) * .1, sx * .15), sx * .03 - .015, 1.36, -.13, sx * .03 + .015, 1.69, -.12, o.band); }
+  if (o.scarf) { pbox(v, B, -.07, 1.36, .135, .07, 1.43, .165, o.scarf); for (const sx of [-1, 1]) pbox(v, XL(B, sx * .03, 1.38, .16, .1, sx * .12), sx * .03 - .02, 1.12, .155, sx * .03 + .02, 1.38, .17, o.scarf); }
   if (o.horns) for (const sx of [-1, 1]) { limb(v, H, sx * .07, 0, 2.05, 1.72, .012, .02, o.horns, 5); limb(v, XL(H, sx * .07, 1.9, 0, 0, sx * -.9), sx * .07, 0, 2.08, 1.9, .008, .013, o.horns, 5); limb(v, XL(H, sx * .07, 1.98, 0, 0, sx * .7), sx * .07, 0, 2.18, 1.98, .007, .011, o.horns, 5); }
   for (const sx of [-1, 1]) {   // tay: vai – khuỷu – cẳng – bàn tay
     const ax = sx < 0 ? (a.armL ?? sw * .8) : (a.armR ?? -sw * .8), A = XL(B, sx * .215, 1.4, 0, ax, sx * (a.armZ ?? .07));
-    limb(v, A, sx * .215, 0, 1.43, 1.14, .05 * w, .04 * w, o.sleeve || top); psphere(v, A, sx * .215, 1.13, 0, .04 * w, 7, o.sleeve || top);
-    const E = XL(A, sx * .215, 1.13, 0, sx < 0 ? (a.elL ?? -.18) : (a.elR ?? -.18));
-    limb(v, E, sx * .215, 0, 1.13, .9, .04 * w, .031 * w, o.fore || sk);
-    psphere(v, XSp(E, sx * .215, .86, 0, .72, 1.3, 1), sx * .215, .86, 0, .042, 7, o.hand || sk);
-    if (o.claws) for (let k = -1; k <= 1; k++) limb(v, XL(E, sx * .215, .83, 0, Math.sin(t * 6 + k + sx) * .18), sx * .215 + k * .014, 0, .84, .68, .009, .004, o.hand || sk, 4);
-    if (sx > 0 && o.prop) propAt(v, E, sx * .215, .84, o.prop);
-    if (sx < 0 && o.propL) propAt(v, E, sx * .215, .84, o.propL);
+    limb(v, A, sx * .215, 0, 1.43, 1.14 - ae, .05 * w, .04 * w * (1 - cr * .25), o.sleeve || top); psphere(v, A, sx * .215, 1.13 - ae, 0, .04 * w * (1 - cr * .2), 7, o.sleeve || top);
+    const E = XL(A, sx * .215, 1.13 - ae, 0, sx < 0 ? (a.elL ?? -.18) : (a.elR ?? -.18)), hy = .86 - ae - fe * .55;
+    limb(v, E, sx * .215, 0, 1.13 - ae, .9 - ae - fe * .55, .04 * w * (1 - cr * .3), .031 * w * (1 - cr * .3), o.fore || sk);
+    psphere(v, XSp(E, sx * .215, hy, 0, .72, 1.3 + cr * .5, 1), sx * .215, hy, 0, .042, 7, o.hand || sk);
+    if (o.claws || cr) for (let k = -1; k <= 1; k++) limb(v, XL(E, sx * .215, hy - .03, 0, Math.sin(t * 6 + k + sx) * .18), sx * .215 + k * .016, 0, hy - .02, hy - .18 - cr * .16, .009, .003, o.hand || sk, 4);
+    if (sx > 0 && o.prop) propAt(v, E, sx * .215, hy - .02, o.prop);
+    if (sx < 0 && o.propL) propAt(v, E, sx * .215, hy - .02, o.propL);
   }
 }
 function propAt(v, E, x, y, kind) {
@@ -3419,7 +3424,7 @@ function zombieModel(v, g) {   // tên cũ giữ nguyên để mọi nơi gọi 
   if (!g.scare && g.blink > t) return;
   const lift = (.32 + Math.sin(t * 1.7 + g.x * 3) * .07) * r - (1 - r) * 1.6, X = XF(g.x, (g.yo || 0) + lift * HUM_K.cemetery, g.y, lk.c, lk.s, HUM_K.cemetery);
   const cloth = T.vongCloth || T.whiteDress || T.clWhite;
-  humanoid(v, X, { skin: T.vongFace || T.skin, face: T.vongFace || T.zombieFace, top: cloth, bottom: cloth, shoe: cloth, hair: T.hair, hairLen: "long", skirt: { m: cloth, y0: 0, r: .34 }, slim: .78, claws: true, hand: T.vongFace || T.skin },
+  humanoid(v, X, { skin: T.vongFace || T.skin, face: T.vongFace || T.zombieFace, top: cloth, bottom: cloth, shoe: cloth, hair: T.hair, hairLen: "long", skirt: { m: cloth, y0: 0, r: .34 }, slim: .78, claws: true, hand: T.vongFace || T.skin, band: T.clWhite },
     { armL: hunt ? -1.35 + Math.sin(t * 4) * .12 : -.15 + Math.sin(t * 1.1) * .1, armR: hunt ? -1.3 + Math.sin(t * 4 + 1.5) * .12 : -.1 + Math.sin(t * 1.1 + 2) * .1, headAx: hunt ? .1 : .35, headAz: Math.sin(t * .9 + g.y) * .3 + twitch(g, 4) * .35, lean: hunt ? .18 : .05 });
   for (let i = 0; i < 9; i++) {   // vạt áo rách tả tơi bay phất phơ bên dưới
     const a = i / 9 * 6.283, sw = Math.sin(t * 3 + i * 1.7) * .25, Q = XL(X, Math.cos(a) * .3, .02, Math.sin(a) * .3, sw + (hunt ? -.4 : 0), Math.cos(t * 2.3 + i) * .2);
@@ -11810,7 +11815,7 @@ backToMenu = (o => function (...a) { scWindStop(); if (SCP.open) scpClose(); ret
 function scBaoAnhModel(v, g) {   // Bảo Anh: đồng phục ướt sũng, tóc dài phủ mặt, kẹp tóc đỏ, chân không chạm đất
   const P = foePose(g, .41, 1), hov = .06 + Math.sin(t * 1.4 + g.x) * .03, X = XF(0, 0, 0, 1, 0, 1);
   const PX = XSp(XF(g.x, (g.yo || 0) + hov, g.y, faceDir(g).c, faceDir(g).s, .41), 0, 0, 0, 1, 1, 1);
-  humanoid(v, PX, { skin: T.scBAskin || T.foeMomSkin || T.skinA, face: T.scBAface, top: T.scWetShirt, bottom: T.scSkirt, shoe: T.scBAskin || T.skinA, legs: T.scBAskin || T.skinA, hair: T.hair, hairLen: "long", faceHair: true, skirt: { m: T.scSkirt, y0: .52, r: .24 }, slim: .74 },
+  humanoid(v, PX, { skin: T.scBAskin || T.foeMomSkin || T.skinA, face: T.scBAface, top: T.scWetShirt, bottom: T.scSkirt, shoe: T.scBAskin || T.skinA, legs: T.scBAskin || T.skinA, hair: T.hair, hairLen: "long", faceHair: true, skirt: { m: T.scSkirt, y0: .52, r: .24 }, slim: .74, scarf: T.clRed },
     { sw: P.an.sw * .35, ph: P.an.ph, armL: P.chase ? -1.25 + Math.sin(t * 2) * .1 : -.12, armR: P.chase ? -1.3 + Math.sin(t * 2 + 1) * .1 : -.08, elL: P.chase ? -.2 : -.1, elR: P.chase ? -.2 : -.1, hunch: .1, headAx: .32 + Math.sin(t * .7) * .05, headAz: twitch(g, 3.2) * .5 + .18 });
   const B = XL(PX, 0, .92, 0, .1, 0), H = XL(B, 0, 1.52, 0, .32, .18); pbox(v, H, .05, 1.72, -.02, .11, 1.74, .06, T.clRed || T.scFlag);
 }
@@ -12536,6 +12541,275 @@ function relockView() {
 }
 for (const ev of ["keydown", "mousedown", "click"]) document.addEventListener(ev, e => { if (ev === "keydown" && e.key === "Escape") return; setTimeout(relockView, 0); }, true);
 showNote = (o => function (html, after) { o(html, after); const n = $("note"), c = n.onclick; if (c) n.onclick = () => { c(); setTimeout(relockView, 0); }; })(showNote);
+
+// ===== bản 83: MA ĐÁNG SỢ HƠN =====
+// 1) mặt ma: hốc mắt đen sâu, đồng tử đỏ PHÁT SÁNG (thấy được từ xa trong bóng tối), nước mắt đen, miệng há dài, gân nứt
+const HORROR_FACES = { ghostFace: [56, 72, 60], stalkerFace: [54, 74, 58], countessFace: [55, 73, 58], zombieFace: [55, 73, 58], vongFace: [52, 76, 56, "#9fe8ff"], hFaceDoc: [54, 74, 58], hFacePat: [50, 78, 56],
+  foeBurnFace: [54, 74, 58, "#ff7a20"], foeButlerFace: [54, 74, 58], foeCampFace: [54, 74, 60, "#dfe8ff"], foeKeeperFace: [54, 74, 60], foeMomFace: [54, 74, 60], foeNurseFace: [54, 74, 60], scBAface: [54, 74, 58], scTUface: [54, 74, 58, "#bfe6ff"] };
+function horrifyFace(tx, [lx, rx, ey, glow = "#ff2a14"]) {
+  if (!tx?.c || tx._horror) return; tx._horror = 1;
+  const c = tx.c, g = c.getContext("2d"), k = c.width / 128; g.save(); g.setTransform(k, 0, 0, k, 0, 0);
+  g.strokeStyle = "rgba(40,10,30,.55)"; g.lineWidth = .7;   // gân tím nứt quanh mắt & má
+  for (const x of [lx, rx]) for (let i = 0; i < 5; i++) { let px = x + (Math.random() - .5) * 8, py = ey + (Math.random() - .5) * 6; g.beginPath(); g.moveTo(px, py); for (let j = 0; j < 5; j++) { px += (Math.random() - .5) * 9; py += (Math.random() - .3) * 8; g.lineTo(px, py); } g.stroke(); }
+  for (const x of [lx, rx]) {   // hốc mắt sâu hoắm
+    const gr = g.createRadialGradient(x, ey, 0, x, ey, 11); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(.55, "rgba(0,0,0,.9)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.beginPath(); g.ellipse(x, ey, 11, 10, 0, 0, 7); g.fill();
+    for (let i = 0; i < 2; i++) drip(g, x - 2 + i * 3, ey + 5, 14 + Math.random() * 22, i ? "#140404" : "#3a0404");   // nước mắt đen lẫn máu
+  }
+  const my = Math.min(100, ey + 28);   // miệng há dài bất thường, răng lởm chởm
+  E(g, 64, my, 7.5, 13, "#050101"); g.strokeStyle = "rgba(80,0,0,.8)"; g.lineWidth = 1; g.beginPath(); g.ellipse(64, my, 7.5, 13, 0, 0, 7); g.stroke();
+  for (let i = 0; i < 6; i++) { R(g, 58.5 + i * 2, my - 11, 1.3, 2.5 + Math.random() * 2, "#bdb5a0"); R(g, 58.5 + i * 2, my + 9 - Math.random() * 2, 1.3, 2.5, "#9d9480"); }
+  drip(g, 61, my + 12, 10 + Math.random() * 10, "#2a0202");
+  g.restore();
+  const ec = document.createElement("canvas"); ec.width = ec.height = 256; const e = ec.getContext("2d");
+  e.fillStyle = "#000"; e.fillRect(0, 0, 256, 256); if (tx.ec) e.drawImage(tx.ec, 0, 0, 256, 256); e.setTransform(2, 0, 0, 2, 0, 0);
+  for (const x of [lx, rx]) { const gr = e.createRadialGradient(x, ey, 0, x, ey, 4.5); gr.addColorStop(0, glow); gr.addColorStop(.35, glow); gr.addColorStop(1, "rgba(0,0,0,0)"); e.fillStyle = gr; e.fillRect(x - 5, ey - 5, 10, 10); E(e, x, ey, 1.2, 1.2, "#fff"); }
+  tx.ec = ec;
+}
+uploadTextures = (o => function () { for (const [k, p] of Object.entries(HORROR_FACES)) if (T[k]) horrifyFace(T[k], p); return o.apply(this, arguments); })(uploadTextures);
+// 2) khi ở gần: đầu bẻ ngoặt gần như gãy cổ, thân thoắt ẩn thoắt hiện như nhiễu sóng
+twitch = (o => function (g, every = 2.5) {
+  const d = Math.hypot(g.x - player.x, g.y - player.y);
+  if (d < 5 && !g.scare && (!g.twN || t > g.twN) && Math.random() < .35) { g.twN = t + every * (.5 + Math.random()); g.twT = t + .35; g.twA = (Math.random() < .5 ? -1 : 1) * (1.9 + Math.random() * .7); return g.twA; }
+  return o(g, every);
+})(twitch);
+const GHOST_CREEP = { house: .8, forest: 1, castle: .65, cemetery: .9, factory: 0, hospital: .75, school: .75 };
+for (const id of Object.keys(MAPDEFS)) { const def = MAPDEFS[id]; if (!def?.model || def._scary) continue; const o = def.model; def._scary = 1;
+  def.model = function (v, g) {
+    if (!g.scare && S.started && !S.ending) { const d = Math.hypot(g.x - player.x, g.y - player.y);
+      if (d > 2.2 && d < 9) { if (!g.flN) g.flN = t + 2 + Math.random() * 4; if (t > g.flN) { g.flU = t + .06 + Math.random() * .1; g.flN = t + 1.5 + Math.random() * 4; } if (t < g.flU) return; } }
+    CREEP_ON = GHOST_CREEP[id] ?? .7; try { return o(v, g); } finally { CREEP_ON = 0; }
+  };
+}
+
+// ===== bản 83: THỬ THÁCH — chọn thêm luật khó để chơi lại không chán =====
+const CHAL_DEF = {
+  onelife: { n: "Một mạng", d: "Chỉ còn 1 mạng, bị bắt là hết.", star: 2 },
+  hunter: { n: "Ma săn", d: "Ma nhanh hơn 25%, thính hơn, thức dậy sớm.", star: 2 },
+  battery: { n: "Pin cạn", d: "Đèn pin hao pin gấp đôi.", star: 1 },
+  race: { n: "Chạy đua", d: "Phải thoát trong 15 phút (map lớn 20 phút).", star: 2 },
+  blind: { n: "Mù đường", d: "Không có bản đồ nhỏ.", star: 1 },
+  nohint: { n: "Không gợi ý", d: "Phím H không còn tác dụng.", star: 1 },
+};
+const CHAL = { on: new Set(), active: null, limit: 0 };
+try { for (const k of JSON.parse(localStorage.getItem("aakh-chal") || "[]")) if (CHAL_DEF[k]) CHAL.on.add(k); } catch (e) {}
+const chalToday = () => { const d = new Date(), s = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); const ks = Object.keys(CHAL_DEF); let r = s * 9301 + 49297; const pick = new Set(); while (pick.size < 3) { r = (r * 9301 + 49297) % 233280; pick.add(ks[r % ks.length]); } return [...pick].sort(); };
+const chalDayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function chalStars(set) { let s = 0; for (const k of set) s += CHAL_DEF[k]?.star || 0; return s; }
+function chalBest() { try { return JSON.parse(localStorage.getItem("aakh-chalbest") || "{}"); } catch (e) { return {}; } }
+function chalUI() {
+  if ($("chalBtns")) return; const anchor = $("mapRec"); if (!anchor) return;
+  const st = document.createElement("style"); st.textContent = `#chalBtns{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:2px}#mapRec+.hdr2{margin-top:14px}#chalBtns a{font-size:14px!important}#chalBtns a.sel{color:var(--blood2,#d04a2a)!important}#chalBtns a.sel::before{content:"✦ "}#chalBtns a.day{color:#c9a640!important}
+#chalDesc{font-size:14px;line-height:1.45;opacity:.9;min-height:2.6em}#chalHud{position:fixed;right:44px;top:262px;z-index:28;font:13px var(--body,serif);color:#e0b4a0;text-align:right;text-shadow:0 1px 3px #000;pointer-events:none}#chalHud b{color:#ff5a3a}`;
+  document.head.appendChild(st);
+  const h = Object.assign(document.createElement("div"), { className: "hdr2", textContent: "Thử thách" }), box = Object.assign(document.createElement("div"), { id: "chalBtns", className: "opts" }), p = Object.assign(document.createElement("p"), { id: "chalDesc" });
+  anchor.after(h, box, p);
+  for (const [k, c] of Object.entries(CHAL_DEF)) { const a = document.createElement("a"); a.textContent = c.n; a.dataset.k = k; a.title = c.d; a.onclick = () => { CHAL.on.has(k) ? CHAL.on.delete(k) : CHAL.on.add(k); chalSave(); }; a.onmouseenter = () => chalDesc(c.d); box.appendChild(a); }
+  const day = document.createElement("a"); day.className = "day"; day.textContent = "Hôm nay"; day.title = "3 thử thách ngẫu nhiên đổi mỗi ngày"; day.onclick = () => { CHAL.on = new Set(chalToday()); chalSave(); }; box.appendChild(day);
+  const clr = document.createElement("a"); clr.textContent = "Bỏ hết"; clr.onclick = () => { CHAL.on.clear(); chalSave(); }; box.appendChild(clr);
+  chalSave(1);
+}
+function chalDesc(extra) {
+  const p = $("chalDesc"); if (!p) return; const on = [...CHAL.on], b = chalBest()[MAPID], today = chalToday(), isDay = on.length === 3 && today.every(k => CHAL.on.has(k)), dayDone = localStorage.getItem("aakh-daily") === chalDayKey();
+  p.innerHTML = (extra ? `<i>${extra}</i><br>` : "") + (on.length ? `Đang bật: <b>${on.map(k => CHAL_DEF[k].n).join(" · ")}</b> — thắng được <b>${chalStars(on)} ★</b>` : "Chọn thêm luật để thử thách bản thân (thắng sẽ nhận ★).")
+    + (isDay ? (dayDone ? " · <b>✔ đã xong thử thách hôm nay</b>" : " · <b>Thử thách hôm nay</b>") : "") + (b ? `<br>Kỷ lục thử thách ở map này: <b>${b.s} ★</b> (${b.l})` : "") + (MODE === "online" ? "<br><i>Thử thách chỉ áp dụng khi chơi một mình hoặc chung máy.</i>" : "");
+}
+function chalSave(noStore) { if (!noStore) try { localStorage.setItem("aakh-chal", JSON.stringify([...CHAL.on])); } catch (e) {} for (const a of $("chalBtns")?.children || []) if (a.dataset.k) a.classList.toggle("sel", CHAL.on.has(a.dataset.k)); chalDesc(); }
+setInterval(() => { if (!$("mapSel").classList.contains("hidden")) { chalUI(); if (!$("chalBtns")?.matches(":hover")) chalDesc(); } }, 600);
+startGame = (o => function (seed) {
+  CHAL.active = MODE === "online" ? new Set() : new Set(CHAL.on); const A = CHAL.active;
+  if (A.has("onelife")) D.hp = 1;
+  if (A.has("hunter")) { for (const k of ["chase", "stalk", "zomb", "wander"]) if (D[k]) D[k] *= 1.25; D.range = (D.range || 7) + 3; D.hear = (D.hear || 11) + 3; D.wake = Math.max(0, (D.wake || 0) - 2); D.follow = Math.max(2, (D.follow || 15) * .5); }
+  if (A.has("battery")) D.drain = (D.drain || .6) * 2;
+  CHAL.limit = A.has("race") ? (MAPID === "school" || MAPID === "hospital" || MAPID === "castle" ? 20 : 15) * 60 : 0;
+  if (A.has("nohint")) HN.used = 1e6;
+  return o.apply(this, arguments);
+})(startGame);
+showHint = (o => function (auto) { if (CHAL.active?.has("nohint")) { if (!auto) say("Thử thách “Không gợi ý”: bạn phải tự tìm cách."); return; } return o.apply(this, arguments); })(showHint);
+setInterval(() => {
+  const A = CHAL.active; if (!A || !S.started) return;
+  const mm = $("miniMap"); if (mm && A.has("blind")) mm.style.display = "none";
+  let hud = $("chalHud"); if (!hud && A.size) { hud = Object.assign(document.createElement("div"), { id: "chalHud" }); document.body.appendChild(hud); }
+  if (hud) { let tx = [...A].map(k => CHAL_DEF[k].n).join(" · "); if (CHAL.limit) { const left = Math.max(0, CHAL.limit - (S.playT || 0)); tx += `<br>Còn lại <b>${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")}</b>`; } hud.innerHTML = tx; hud.style.display = S.ending ? "none" : ""; }
+  if (CHAL.limit && !S.ending && !S.paused && (S.playT || 0) >= CHAL.limit) { CHAL.limit = 0; S.lastLose = "Hết giờ!"; try { lose("HẾT GIỜ. Bóng tối đã nuốt trọn nơi này trước khi bạn kịp thoát ra."); } catch (e) {} }
+}, 250);
+playEnding = (o => function (showPanel) {
+  const A = CHAL.active; if (A && A.size && !S.chalDone) { S.chalDone = 1; const s = chalStars(A), l = [...A].map(k => CHAL_DEF[k].n).join(", "), best = chalBest(), prev = best[MAPID];
+    if (!prev || s > prev.s) { best[MAPID] = { s, l }; try { localStorage.setItem("aakh-chalbest", JSON.stringify(best)); } catch (e) {} }
+    const today = chalToday(), isDay = A.size === 3 && today.every(k => A.has(k)); if (isDay) try { localStorage.setItem("aakh-daily", chalDayKey()); } catch (e) {}
+    $("winText").insertAdjacentHTML("beforeend", `<div class="runTime">Thử thách: <b>${l}</b> — nhận <b>${s} ★</b>${!prev || s > prev.s ? " · kỷ lục mới!" : ""}${isDay ? " · ✔ hoàn thành thử thách hôm nay" : ""}</div>`); }
+  return o.apply(this, arguments);
+})(playEnding);
+
+// ===== bản 84: đọc thư / nhập mã xong KHÔNG bật bảng Tạm dừng nữa =====
+// (Esc hoặc E đóng thư → trình duyệt nhả chuột trễ một nhịp → game tưởng người chơi muốn dừng)
+const OVL = { closeT: 0, wasPaused: false, keyP: 0 };
+setInterval(() => { const ov = S.started && S.paused && !S.menuPause && !S.ending; if (OVL.wasPaused && !S.paused) OVL.closeT = Date.now(); OVL.wasPaused = ov; }, 30);
+document.addEventListener("keydown", e => { if (e.code === "KeyP") OVL.keyP = Date.now(); if (e.key === "Escape" && (noteOpen() || padOpen() || (S.paused && !S.menuPause))) OVL.closeT = Date.now() + 400; }, true);
+showNote = (o => function (html, after) { o(html, after); const n = $("note"), c = n.onclick; if (c) n.onclick = () => { OVL.closeT = Date.now(); c(); }; })(showNote);
+pauseGame = (o => function () {
+  if (Date.now() - OVL.keyP > 300 && Date.now() - OVL.closeT < 1500 && document.pointerLockElement !== cv) { lockHintOn?.(); return; }
+  return o.apply(this, arguments);
+})(pauseGame);
+function lockHintOn() { try { $("lockHint")?.classList.remove("hidden"); } catch (e) {} }
+
+// ===== bản 85: ma THẤY bạn chui vào tủ → nó đi tới, giật tung cửa tủ và lôi bạn ra =====
+const HH = { g: null, phase: "", tT: 0 };
+function hideSeenBy() {
+  let best = null, bd = 1e9;
+  for (const g of ghosts) { if ((g.floor ?? F.id) !== F.id || g.gone > t || (g.rise != null && g.rise < 1) || g.stun > t) continue;
+    const d = Math.hypot(g.x - player.x, g.y - player.y); if (d > 10 || !lineClear(g.x, g.y, player.x, player.y)) continue;
+    const hunting = CHASING || d < 4.5 || g.state === "chase" || g.mode === "hunt" || g.st2 === "hunt" || (g.hunt || 0) > t || (g.huntT || 0) > t;
+    if (hunting && d < bd) { bd = d; best = g; } }
+  return best;
+}
+hide = (o => function () {
+  const entering = !player.hidden, seer = entering && !COOP && !REMOTE && S.started ? hideSeenBy() : null;
+  o.apply(this, arguments);
+  if (!player.hidden) { HH.g = null; HH.phase = ""; return; }
+  if (seer) { HH.g = seer; HH.x = seer.x; HH.y = seer.y; HH.ms = performance.now(); HH.phase = "go"; HH.tT = t + 12; setTimeout(() => { if (HH.g && player.hidden) say("Nó đã THẤY bạn chui vào tủ... tiếng bước chân đang tiến lại gần."); }, 900); }
+})(hide);
+function hideHunt(dt) {
+  const g = HH.g; if (!g) return;
+  if (!player.hidden || S.ending || !ghosts.includes(g) || (g.floor ?? F.id) !== F.id || t > HH.tT) { HH.g = null; HH.phase = ""; return; }
+  const now = performance.now(); dt = Math.min(.1, (now - HH.ms) / 1000); HH.ms = now; g.x = HH.x; g.y = HH.y; g.hop = t + 30; g.drift = t + 30;   // giữ quyền điều khiển con ma, AI riêng của map không kéo nó đi chỗ khác
+  const dx = player.x - g.x, dy = player.y - g.y, d = Math.hypot(dx, dy); g.face = Math.atan2(dy, dx); g.state = g.state === "patrol" ? "chase" : g.state;
+  if (HH.phase === "go") {
+    if (d > 1.0) { const sp = Math.min(d - .95, (D.chase || 2) * .95 * dt), nx = g.x + dx / d * sp, ny = g.y + dy / d * sp; g.x = HH.x = nx; g.y = HH.y = ny; g.tx = player.x; g.ty = player.y; }
+    else { HH.phase = "open"; HH.tT = t + 1.1; noise(.5, 240, .55, .8); tone(90, 0, .5, .2, "sawtooth"); say("Cạch... CẠCH! Cánh tủ đang bị giật mạnh!"); try { rumble([80, 40, 120]); } catch (e) {} }
+  } else if (HH.phase === "open") {
+    if (d > 1.2) { g.x = HH.x = g.x + dx / d * (d - 1); g.y = HH.y = g.y + dy / d * (d - 1); }
+    if (t > HH.tT - .25 && HH.phase === "open") {
+      HH.phase = ""; HH.g = null; noise(.4, 900, .6, 1.4); player.hidden = false; player.invuln = 0;
+      touchPlayer(g, ["Nó giật tung cửa tủ và lôi bạn ra! Đây là mạng cuối — CHẠY!", "Nó giật tung cửa tủ và lôi bạn ra ngoài! Chạy ngay!"], "Nó đã thấy bạn chui vào tủ. Cánh tủ bật mở... và một bàn tay lạnh ngắt lôi bạn ra ngoài bóng tối.");
+    }
+  }
+}
+for (const id of Object.keys(MAPDEFS)) { const def = MAPDEFS[id]; if (!def?.update || def._hh) continue; const o = def.update; def._hh = 1; def.update = function (dt) { const r = o.apply(this, arguments); try { if (!S.paused) hideHunt(dt); } catch (e) { console.warn(e); } return r; }; }
+
+// ===== bản 85: đồ đạc theo ĐÚNG TÊN PHÒNG (trước đây đoán theo màu sàn/tường nên phòng ăn có đồ chơi, bếp lâu đài có giá tra tấn...) =====
+Object.assign(RCAT.house, {
+  dining: [[["r_dresser", 2], ["d_clock", 1], ["r_wineRack", 1]], [["r_dining", 4], ["r_rug", 1]], [["r_painting", 3], ["r_clockW", 1], ["r_mirrorW", 1]], 7],
+  garage: [[["r_workbench", 3], ["r_shelfMetal", 2], ["r_toolCart", 2], ["r_bicycle", 2], ["r_drums", 1], ["d_boxes", 1]], [["r_oldcar", 3], ["r_boxStack", 1]], [["r_wallShelf", 2], ["r_fuse", 1]], 8],
+  altar: [[["r_altarSm", 3], ["d_candles", 1]], [["r_rug", 1]], [["r_painting", 2]], 99],
+  boiler: [[["r_elecCab", 1], ["r_drums", 2], ["r_gasRack", 1], ["r_shelfMetal", 1], ["r_workbench", 1]], [["r_machine", 1]], [["r_pipes", 3], ["r_fuse", 2]], 7],
+});
+Object.assign(RCAT.factory, {
+  locker: [[["r_lockerRow", 5], ["r_sinkP", 1], ["r_coatrack", 1]], [["r_benchRow", 3]], [["r_mirrorW", 1], ["r_poster", 2], ["r_clockW", 1]], 6],
+  storage: [[["r_rackWall", 3], ["r_shelfMetal", 2], ["r_drums", 1]], [["r_rackRow", 3], ["r_pallets", 2], ["r_boxStack", 2], ["r_forklift", 1]], [["r_poster", 1], ["r_fuse", 1]], 5],
+  dye: [[["r_drums", 3], ["r_shelfMetal", 2], ["r_sinkP", 1], ["r_gasRack", 1]], [], [["r_pipes", 3], ["r_poster", 1], ["r_fuse", 1]], 99],
+  dock: [[["r_drums", 2], ["r_shelfMetal", 1], ["r_gasRack", 1]], [["r_pallets", 3], ["r_boxStack", 2], ["r_forklift", 1]], [["r_poster", 1], ["r_fuse", 1]], 6],
+});
+Object.assign(RCAT.castle, {
+  kitchen: [[["r_counter", 3], ["r_woodpile", 2], ["d_barrel", 2], ["d_sack", 1]], [["r_kitTable", 3], ["r_cauldron", 2]], [["r_wallShelf", 3]], 6],
+  cellar: [[["r_wineRack", 5], ["d_barrel", 3]], [["r_cauldron", 0], ["r_kitTable", 1]], [["r_wallShelf", 1]], 7],
+  armory: [[["r_weaponRack", 4], ["d_trunk", 2]], [["r_brazier", 1]], [["r_shieldW", 4], ["r_bannerW", 1]], 7],
+  chapel: RCAT.cemetery.chapel,
+});
+const ROOM_BY_NAME = {
+  house: [[/thờ/i, "altar"], [/nồi hơi/i, "boiler"], [/hành lang|chiếu nghỉ/i, "corr"], [/phòng ăn/i, "dining"], [/bếp/i, "kitchen"], [/nhà xe/i, "garage"], [/kho|chứa đồ/i, "store"], [/phòng khách/i, "living"],
+    [/sảnh/i, "hall"], [/thư viện/i, "library"], [/tắm|vệ sinh/i, "bath"], [/phòng linh|trẻ/i, "kid"], [/phòng chơi/i, "play"], [/bố mẹ|ngủ/i, "bed"]],
+  factory: [[/thay đồ/i, "locker"], [/quản đốc|văn phòng|kế toán/i, "office"], [/nhà ăn|căn tin/i, "canteen"], [/bơm|máy phát|điện|nồi hơi/i, "workshop"], [/hành lang|thang|lối thoát/i, "corr"], [/nhuộm/i, "dye"], [/xưởng/i, "hall"], [/bến/i, "dock"], [/kho/i, "storage"]],
+  castle: [[/thư viện|phòng ngủ|làm việc/i, "study"], [/hành lang/i, "gallery"], [/ngai/i, "throne"], [/nguyện/i, "chapel"], [/đại sảnh|phòng ăn|yến/i, "greathall"], [/vũ khí/i, "armory"], [/bếp/i, "kitchen"], [/rượu/i, "cellar"], [/hầm mộ/i, "crypt"], [/tháp/i, "keep"]],
+};
+function roomNameMap(f) {   // loang từ từng tên phòng ra các ô cùng kiểu sàn/tường/trần (gần tên nào nhất thì thuộc phòng đó)
+  if (f._rnm && f._rnmN === (f.labels || []).length) return f._rnm;
+  const W = f.w, N = W * f.h, out = new Array(N).fill(null), dist = new Int32Array(N).fill(1e9), q = [];
+  const sig = i => { const r = f.room[i]; return r ? `${LAYER?.get?.(firstOf(r.floor)) ?? String(firstOf(r.floor)?.w)}|${firstOf(r.floor) === undefined ? "" : ""}${r.h ?? 0}|${firstOf(r.wall) === firstOf(r.wall) ? (r.wall?.d ? 1 : 0) : 0}` : ""; };
+  const fl = i => { const r = f.room[i]; return r ? [firstOf(r.floor), firstOf(r.wall), r.h ?? 0] : null; };
+  const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  for (const L of f.labels || []) { const i = Math.floor(L[2]) * W + Math.floor(L[1]); if (i < 0 || i >= N || !f.room[i]) continue; out[i] = L[0]; dist[i] = 0; q.push([i, fl(i)]); }
+  for (let h = 0; h < q.length; h++) { const [i, s0] = q[h], x = i % W, y = (i - x) / W;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= f.h) continue; const j = ny * W + nx;
+      if (dist[j] <= dist[i] + 1 || f.grid[ny][nx] !== "." || !same(fl(j), s0)) continue; dist[j] = dist[i] + 1; out[j] = out[i]; q.push([j, s0]); } }
+  f._rnm = out; f._rnmN = (f.labels || []).length; return out;
+}
+roomKind = (o => function (f, x, y) {
+  const rules = ROOM_BY_NAME[MAPID];
+  if (rules && f.room?.[y * f.w + x] && f.labels) { const nm = roomNameMap(f)[y * f.w + x]; if (nm) for (const [re, k] of rules) if (re.test(nm)) return k; }
+  return o(f, x, y);
+})(roomKind);
+// thùng giấy / thùng gỗ / bao tải chỉ nằm ở kho, nhà xe, hầm — không nằm giữa phòng ngủ, phòng thờ, phòng ăn
+const JUNK_OK = { house: /store|garage|boiler/, castle: /^$/, factory: /storage|dock|workshop|hall/ };
+furnishRooms = (o => function (f) {
+  f._rnm = null; const r = o.apply(this, arguments), ok = JUNK_OK[MAPID]; if (!ok) return r;
+  const keep = []; let skipCol = false;
+  for (const s of f.sprites) {
+    if (s.k === "r_col" && skipCol) continue; skipCol = false;
+    if (s.deco && (MAPID === "castle" ? /^(d_boxes|d_gascyl|d_cone|r_boxStack|r_pallets|r_drums|r_stove|r_fridge|r_washer|r_tvset)$/ : /^(d_boxes|d_crates|d_pallet|d_sack|d_gascyl|d_cone|r_boxStack|r_pallets|r_drums)$/).test(s.k || "")) { const k = roomKind(f, Math.floor(s.x), Math.floor(s.y)); if (k && k !== "out" && !ok.test(k)) { skipCol = true; continue; } }
+    keep.push(s); }
+  f.sprites = keep;
+  return r;
+})(furnishRooms);
+// bệnh viện: đồ đúng chức năng từng khoa
+Object.assign(RCAT.hospital, {
+  pharmacy: [[["r_medCab", 4], ["r_jarShelf", 2], ["r_filing", 1]], [["r_trayCart", 1], ["r_benchRow", 1]], [["r_hSign", 1], ["r_poster", 2], ["r_clockW", 1]], 6],
+  waiting: [[["r_benchRow", 4], ["r_cooler", 1], ["r_tvset", 1]], [["r_benchRow", 3], ["r_wheelchair", 1]], [["r_poster", 2], ["r_clockW", 1], ["r_hSign", 1]], 5],
+  xray: [[["r_monitor", 2], ["r_medCab", 1], ["r_screen", 1]], [["r_hBed", 2], ["r_screen", 1]], [["r_xrayBox", 4], ["r_hSign", 1]], 6],
+  er: [[["r_monitor", 2], ["r_medCab", 2], ["r_ivStand", 2], ["r_sinkP", 1]], [["r_gurney", 3], ["r_hBed", 1], ["r_trayCart", 2], ["r_ivStand", 1]], [["r_hSign", 1], ["r_clockW", 1], ["r_xrayBox", 1]], 5],
+});
+ROOM_BY_NAME.hospital = [[/vườn/i, "garden"], [/khu phẫu thuật|khu cách ly|tâm thần/i, "corr"], [/sảnh/i, "lobby"], [/nhà thuốc/i, "pharmacy"], [/phòng chờ/i, "waiting"], [/hồ sơ|trưởng khoa|viện trưởng/i, "office"],
+  [/x-quang|siêu âm/i, "xray"], [/cấp cứu|hồi sức|truyền máu/i, "er"], [/khoa nội|phòng bệnh|y tá/i, "ward"], [/vệ sinh|tắm/i, "bath"], [/nhi|sinh non|sơ sinh|trẻ/i, "nursery"], [/buồng giam|phòng cách ly/i, "cell"],
+  [/mổ|rửa tay/i, "surgery"], [/xét nghiệm|tiêu bản|máu|thí nghiệm|ghép mô/i, "lab"], [/nhà xác|khám nghiệm|bể ngâm/i, "morgue"], [/kỹ thuật|lò thiêu|hóa chất|chuồng/i, "basement"], [/hành lang|cầu thang|cầu kính|lối thoát/i, "corr"]];
+JUNK_OK.hospital = /basement|morgue|lab/;
+furnishRooms = (o => function (f) { const r = o.apply(this, arguments); if (MAPID === "hospital") f.sprites = f.sprites.filter(s => !(s.deco && s.k === "r_rug" && roomKind(f, Math.floor(s.x), Math.floor(s.y)) !== "office")); return r; })(furnishRooms);
+furnishRooms = (o => function (f) { const r = o.apply(this, arguments); if (MAPID === "hospital") f.sprites = f.sprites.filter(s => !(s.deco && /^(d_cabinet|d_frame|d_candles|d_shelf|d_bottles|d_sewing|d_clock)$/.test(s.k || "") && roomKind(f, Math.floor(s.x), Math.floor(s.y)) === "garden")); return r; })(furnishRooms);
+// nghĩa trang: căn nhà gỗ chứa xẻng, bản đồ, đèn bão là chỗ ở của ông gác mộ — bày giường, bàn, củi, không phải đồ nhà thờ
+RCAT.cemetery.hut = [[["r_bed", 2], ["r_shelfMetal", 1], ["r_woodpile", 2], ["r_coatrack", 1]], [["r_kitTable", 2]], [["r_wallShelf", 2], ["r_clockW", 1]], 6];
+ROOM_BY_NAME.cemetery = [[/quàn|gác mộ/i, "hut"], [/nhà nguyện|nhà thờ/i, "chapel"]];
+
+// ===== bản 86: màn LUẬT CHƠI (ngay dưới nút Bắt đầu) =====
+(function rulesScreen() {
+  const play = $("btnPlay"); if (!play || $("btnRules")) return;
+  const btn = Object.assign(document.createElement("a"), { id: "btnRules", textContent: "Luật chơi" }); play.after(btn);
+  const st = document.createElement("style"); st.textContent = `
+#rules{gap:2vh}#rulesBox{max-width:min(980px,92vw);max-height:70vh;overflow-y:auto;text-align:left;font:15px/1.55 var(--body,serif);color:var(--bone,#e6dccf);background:linear-gradient(160deg,rgba(16,3,3,.8),rgba(10,2,2,.62));border-left:3px solid var(--blood,#a01810);border-radius:0 16px 16px 0;padding:18px 26px}
+#rulesBox h3{font-family:var(--title);color:#e2483a;font-size:14px;letter-spacing:.16em;text-transform:uppercase;margin:16px 0 6px}#rulesBox h3:first-child{margin-top:0}
+#rulesBox table{border-collapse:collapse;width:100%;margin:4px 0 6px;font-size:14px}#rulesBox td,#rulesBox th{border-bottom:1px solid rgba(255,80,60,.15);padding:4px 8px;vertical-align:top}#rulesBox th{color:#d8b080;font-weight:600;text-align:left}
+#rulesBox b{color:#fff}#rulesBox ul{margin:2px 0;padding-left:20px}#rulesBox li{margin:2px 0}#rulesBox .tip{color:#c9a640}
+#rules .sbar{position:static!important;margin-top:1vh;display:flex!important;gap:48px!important;align-items:center}`;
+  document.head.appendChild(st);
+  const scr = Object.assign(document.createElement("div"), { id: "rules", className: "scr hidden" });
+  scr.innerHTML = `<div class="hdr">Luật chơi</div><div id="rulesBox">
+<h3>Mục tiêu</h3>
+<ul><li>Mỗi map là một nơi bị ám. Làm theo <b>danh sách nhiệm vụ</b> (phím <b>Tab</b>): tìm đồ, giải câu đố, mở khóa… rồi <b>thoát ra</b>.</li>
+<li>Đọc kỹ thư, nhật ký, ghi chú — mật mã và manh mối nằm trong đó. Phím <b>N</b> mở sổ ghi chép.</li>
+<li>Thoát được là <b>thắng</b>. Thời gian hoàn thành được lưu thành <b>kỷ lục</b> theo từng độ khó.</li></ul>
+<h3>Con ma</h3>
+<ul><li>Ma xuất hiện sau một lúc, rồi càng lúc càng hung. Mỗi lần bị bắt bạn <b>mất 1 mạng</b>; hết mạng là <b>thua</b>.</li>
+<li><b>Chạy (Shift)</b> và đèn pin làm ma dễ phát hiện bạn. <b>Ngồi (C)</b> để đi rón rén.</li>
+<li><b>Trốn tủ (E):</b> ma không thấy bạn lúc chui vào thì bạn an toàn. Nhưng nếu nó <b>thấy</b> bạn chui vào, nó sẽ tới <b>giật cửa tủ lôi bạn ra</b> — hãy chạy khuất tầm nhìn của nó trước rồi mới trốn.</li>
+<li>Đèn pin (phím <b>F</b>) phải <b>tự nhặt</b> và hao pin — nhặt thêm pin rơi rải rác.</li></ul>
+<h3>Độ khó — mức nền của cả ván (chọn 1)</h3>
+<table><tr><th></th><th>Dễ</th><th>Trung bình</th><th>Khó</th><th>Siêu khó</th></tr>
+<tr><td>Số mạng</td><td>5</td><td>3</td><td>2</td><td>1</td></tr>
+<tr><td>Tốc độ ma</td><td>Chậm</td><td>Vừa</td><td>Nhanh</td><td>Cực nhanh</td></tr>
+<tr><td>Ma xuất hiện</td><td>Muộn</td><td>Khi bạn tiến triển</td><td>Sớm, theo bạn qua các tầng</td><td>Gần như ngay từ đầu</td></tr>
+<tr><td>Ma phát hiện từ</td><td>~5 ô</td><td>~7 ô</td><td>~9 ô</td><td>~11 ô</td></tr>
+<tr><td>Hao pin</td><td>Chậm</td><td>Vừa</td><td>Nhanh</td><td>Rất nhanh</td></tr>
+<tr><td>Gợi ý (H)</td><td>Chi tiết</td><td>Vừa phải</td><td>Mơ hồ</td><td>Không có</td></tr>
+<tr><td>Nhiệm vụ phụ</td><td>Ít</td><td>Vừa</td><td>Nhiều</td><td>Nhiều nhất</td></tr></table>
+<h3>Thử thách — luật cộng thêm (bật 0, 1 hay nhiều cái)</h3>
+<p>Thử thách <b>cộng dồn lên độ khó</b> bạn chọn. Bấm tên luật để bật (chữ đỏ có ✦), bấm lần nữa để tắt. Thắng sẽ nhận <b>★</b>.</p>
+<table><tr><th>Luật</th><th>Khi bật thì…</th><th>Thưởng</th></tr>
+<tr><td><b>Một mạng</b></td><td>Chỉ có 1 mạng, bị bắt là thua.</td><td>2 ★</td></tr>
+<tr><td><b>Ma săn</b></td><td>Ma nhanh hơn 25%, nghe và thấy xa hơn, theo bạn qua tầng nhanh hơn.</td><td>2 ★</td></tr>
+<tr><td><b>Chạy đua</b></td><td>Phải thoát trong 15 phút (Lâu Đài, Bệnh Viện, Trường: 20 phút). Hết giờ là thua.</td><td>2 ★</td></tr>
+<tr><td><b>Pin cạn</b></td><td>Đèn pin hao pin gấp đôi.</td><td>1 ★</td></tr>
+<tr><td><b>Mù đường</b></td><td>Không có bản đồ tròn ở góc màn hình.</td><td>1 ★</td></tr>
+<tr><td><b>Không gợi ý</b></td><td>Phím H không còn tác dụng.</td><td>1 ★</td></tr></table>
+<ul><li><b>Hôm nay</b>: tự chọn 3 luật ngẫu nhiên, đổi mỗi ngày. Thắng được sẽ có dấu ✔.</li>
+<li><b>Bỏ hết</b>: tắt mọi luật để chơi bình thường.</li>
+<li>Số ★ = cộng ★ của các luật đang bật. Mỗi map lưu <b>kỷ lục ★ cao nhất</b>. Thua không bị trừ gì.</li>
+<li>Game nhớ các luật bạn đã bật cho lần sau. Chơi online nhiều người thì thử thách không áp dụng.</li>
+<li><i>Trùng nhau:</i> “Một mạng” và “Không gợi ý” không làm khó thêm ở Siêu khó (vốn đã vậy), nhưng vẫn được tính ★.</li></ul>
+<p class="tip">Gợi ý: mới chơi map → Dễ/Trung bình, không thử thách. Đã thuộc map → bật Mù đường hoặc Chạy đua cho lạ. Muốn thật căng → Khó + Ma săn + Pin cạn + Chạy đua.</p>
+</div><div class="sbar"><a id="rulesBack">Quay lại</a><a id="rulesPlay" class="go">Chọn map</a></div>`;
+  const how = $("howto"); (how ? how.parentNode : document.body).insertBefore(scr, how ? how.nextSibling : null);
+  btn.onclick = () => { try { ensureAudio?.(); } catch (e) {} show("menu", false); show("rules"); $("rulesBox").scrollTop = 0; };
+  $("rulesBack").onclick = () => { show("rules", false); show("menu"); };
+  $("rulesPlay").onclick = () => { show("rules", false); show("menu"); play.onclick?.(); };
+})();
 </script>
 </body>
 </html>
