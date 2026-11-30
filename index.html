@@ -138,7 +138,7 @@
   /* HUD tối giản */
   #vig { position: fixed; inset: 0; z-index: 9; pointer-events: none; opacity: 0; transition: opacity .6s;
     background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(90,0,0,.55) 80%, rgba(40,0,0,.92) 100%); }
-  #vig.low { animation: beatv 1s infinite; } @keyframes beatv { 0%,100% { filter: brightness(1); } 15% { filter: brightness(1.5); } }
+  #vig.low { animation: beatv 2.6s ease-in-out infinite; } @keyframes beatv { 0%,100% { filter: brightness(1) saturate(.8); } 50% { filter: brightness(1.12) saturate(.8); } }   /* mạng cuối: nhịp chậm, dịu mắt */
   #hudx { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
   #area { position: absolute; left: 0; right: 0; top: 30vh; text-align: center; font-family: var(--title); font-size: clamp(34px, 4.5vw, 64px); color: #d8ccc2; letter-spacing: .12em; opacity: 0; transition: opacity 1.4s; text-shadow: 0 2px 20px #000; }
   #area.show { opacity: .9; }
@@ -224,7 +224,7 @@
   .sr.hp i { background: linear-gradient(90deg, #4a0202, #c0180e); box-shadow: 0 0 10px rgba(220,20,10,.7); }
   .sr.bt i { background: linear-gradient(90deg, #6a5a2a, #ecdc9e); } .sr.bt.off i { filter: brightness(.45); }
   .sr.sm i { background: linear-gradient(90deg, #36463e, #bfd0c2); }
-  .sr.low i { animation: lowp .8s infinite; } @keyframes lowp { 50% { opacity: .35; } }
+  .sr.low i { animation: lowp 2.2s ease-in-out infinite; } @keyframes lowp { 50% { opacity: .7; } }
   /* Hai người chơi */
   #split, #prompt2, #cross2 { display: none; }
   body.coop #split { display: block; position: fixed; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px; z-index: 9; background: linear-gradient(#000, #3a0606 50%, #000); box-shadow: 0 0 14px #000; }
@@ -928,76 +928,99 @@ const lamp = (f, x, y, power = true) => { const rh = f.room[Math.floor(y) * f.w 
 const candle = (f, x, y, light = true) => { spr(f, x, y, T.candle, .22); if (light) f.lights.push({ x, y, i: .75, r: 1, g: .6, b: .3 }); };
 
 function buildMap() {
+  // ===== BỐ CỤC MỚI (bản 79): nhà cổ hình chữ L, không còn "hành lang thẳng + phòng vuông" =====
+  //  Tầng 1: sảnh chính 2 tầng có cầu thang lớn · phòng khách chữ L có lò sưởi · bếp hẹp kiểu toa tàu · phòng ăn bát giác
+  //          hành lang gấp khúc · kho chật chội · nhà xe rộng · nhà kho sau tách riêng
+  //  Lầu 1:  chiếu nghỉ có hàng cột bao quanh giếng cầu thang · hai trục hành lang Đông/Tây · phòng chơi trần thấp như gác mái
+  //  Hầm:    đường hầm ngoằn ngoèo · phòng thờ bát giác
+  const cut = (f, list) => list.forEach(([x, y]) => { f.grid[y][x] = "#"; f.room[y * f.w + x] = null; });
   // ---------- TẦNG 1 ----------
-  const a = makeFloor("t1", "Tầng 1", 54, 30, T.ceil, [T.paper, T.paperB], T.wood, .05);
-  room(a, 2, 2, 12, 10, T.kitW, T.kitF, 1.75);                 // bếp
-  room(a, 14, 2, 21, 10, [T.paper, T.paperB], T.woodDk, 2.5, T.ceilWood); // sảnh cầu thang
-  room(a, 23, 2, 28, 10, T.concP, T.concF, 1.55);              // phòng kho
-  room(a, 30, 2, 37, 10, T.conc, [T.concF, T.concFB], 1.95);   // nhà xe
-  room(a, 2, 12, 37, 13, [T.paper, T.paperB], T.carpet, 1.6); // hành lang
-  room(a, 2, 15, 14, 28, [T.paper, T.paperB], [T.wood, T.woodB], 2.05); // phòng khách
-  room(a, 16, 15, 23, 28, [T.paper, T.paperB], T.marble, 2.7, T.ceilVault);         // sảnh chính
-  room(a, 25, 15, 37, 28, [T.paper, T.paperB], [T.wood, T.woodB], 1.9, T.ceilWood); // phòng ăn
-  open(a, [[7, 11], [16, 11], [17, 11], [18, 11], [19, 11], [25, 11], [33, 11], [8, 14], [19, 14], [20, 14], [31, 14], [15, 22], [24, 22]]);
-  put(a, [[17, 1], [18, 1]], "U"); put(a, [[25, 1]], "Q"); put(a, [[19, 29]], "X"); put(a, [[38, 20]], "C"); put(a, [[31, 29]], "P");
-  [[8, 1], [10, 1], [31, 1], [36, 1], [1, 17], [1, 24], [4, 29], [12, 29], [17, 29], [22, 29], [38, 16], [38, 24], [38, 27], [28, 29], [35, 29]].forEach(([x, y]) => windowAt(a, x, y));
-  a.labels = [["Bếp", 7, 6], ["Cầu thang", 17.5, 6], ["Kho", 25.5, 6], ["Nhà xe", 33.5, 6], ["Hành lang", 19.5, 12.5], ["Phòng khách", 8, 22], ["Sảnh chính", 19.5, 22], ["Phòng ăn", 31, 22]];
-  room(a, 41, 15, 52, 27, [T.concP, T.concB], T.concF, 1.75); for (const x of [38, 39, 40]) { a.grid[21][x] = "."; a.room[21 * a.w + x] = { wall: T.concP, floor: T.concF }; }
-  [[42.3, 16.3], [43.6, 16.3], [51.6, 26.4], [51.6, 25], [42.3, 26.4], [47, 26.5]].forEach(([x, y]) => a.sprites.push({ x, y, mesh: "crate", solid: .5 }));
-  a.sprites.push({ x: 48, y: 18.6, mesh: "table", solid: .95 }); a.sprites.push({ x: 50.6, y: 17.2, mesh: "bed", solid: .8 });
-  [[53, 18], [53, 24], [46, 28]].forEach(([x, y]) => windowAt(a, x, y)); a.lights.push({ x: 46.5, y: 21, h: 1.3, i: .22, r: 1, g: .55, b: .3, f: .5 });
-  a.labels.push(["Nhà kho sau", 46.5, 21.5]);
-  put(a, [[1, 21]], "H"); put(a, [[8, 29]], "V"); put(a, [[1, 26]], "W"); put(a, [[38, 5]], "G"); put(a, [[3, 1], [4, 1], [5, 1]], "K"); put(a, [[1, 5]], "F");
-  put(a, [[23, 1], [24, 1], [27, 1], [28, 1]], "b"); put(a, [[1, 8]], "1"); put(a, [[38, 12]], "2"); put(a, [[29, 6]], "3");
-  spr(a, 8, 20, T.sofa, .45, { rot: Math.PI / 2 }); spr(a, 4, 25, T.rockChair, .6, { solid: .4, rot: -2.3 }); spr(a, 31, 21, null, 0, { mesh: "table", solid: .95 }); spr(a, 31.3, 21.1, T.candle, .22, { base: .76 });
-  spr(a, 29.6, 21, T.chair, .55, { solid: .3, rot: 0 }); spr(a, 32.4, 21, T.chair, .55, { solid: .3, rot: Math.PI }); spr(a, 34, 6, T.car, .85, { rot: Math.PI / 2 });
-  spr(a, 24, 8.5, null, 0, { mesh: "crate", solid: .5 }); spr(a, 27.5, 8.5, null, 0, { mesh: "crate", solid: .5 }); spr(a, 20, 18, T.hangDoll, .7, { hang: 1 }); spr(a, 13.5, 27.5, T.doll, .34);
-  candle(a, 16.6, 27.4); candle(a, 7, 6); a.lights.push({ x: 31.3, y: 21.1, h: .95, i: .8, r: 1, g: .6, b: .3 });
-  [[10, 12.5], [28, 12.5], [19.5, 20], [8, 21], [31, 18], [7, 4], [34, 4], [25.5, 5], [18, 6]].forEach(([x, y]) => lamp(a, x, y));
-  a.lights.push({ x: 19.5, y: 28.7, h: .6, i: .5, r: 1, g: .1, b: .1, power: true });
-  a.bats = [[11, 9], [36, 27], [22, 3], [3, 13.5]];
+  const a = makeFloor("t1", "Tầng 1", 58, 38, T.ceil, [T.paper, T.paperB], T.wood, .05);
+  room(a, 24, 22, 33, 33, [T.paper, T.paperB], T.marble, 3.2, T.ceilVault);                 // sảnh chính (cao 2 tầng)
+  room(a, 2, 22, 12, 34, [T.paper, T.paperB], [T.wood, T.woodB], 2.05); room(a, 2, 15, 7, 21, [T.paper, T.paperB], [T.wood, T.woodB], 2.05);   // phòng khách chữ L
+  room(a, 2, 9, 12, 12, T.kitW, T.kitF, 1.75); room(a, 2, 2, 5, 8, T.kitW, T.kitF, 1.75);     // bếp hẹp chữ L
+  room(a, 15, 2, 22, 10, T.hGreen || [T.paper, T.paperB], [T.wood, T.woodB], 1.9, T.ceilWood); cut(a, [[15, 2], [22, 2], [15, 10], [22, 10]]);   // phòng ăn bát giác
+  room(a, 14, 5, 14, 27, T.hStripe || [T.paper, T.paperB], T.carpet, 1.6); room(a, 15, 27, 23, 27, T.hStripe || [T.paper, T.paperB], T.carpet, 1.6);   // hành lang gấp khúc phía tây
+  room(a, 23, 6, 39, 6, T.hStripe || [T.paper, T.paperB], T.carpet, 1.6);                     // hành lang phía bắc
+  room(a, 34, 26, 43, 26, T.hStripe || [T.paper, T.paperB], T.carpet, 1.6); room(a, 36, 20, 36, 25, T.hStripe || [T.paper, T.paperB], T.carpet, 1.6);   // hành lang phía đông
+  room(a, 34, 14, 42, 19, T.concP, T.concF, 1.55); cut(a, [[34, 14], [42, 19], [39, 14]]);   // kho chật chội
+  room(a, 40, 2, 55, 12, T.conc, [T.concF, T.concFB], 1.95); room(a, 41, 13, 41, 13, T.conc, T.concF, 1.7);   // nhà xe
+  room(a, 44, 26, 55, 36, [T.concP, T.concB], T.concF, 1.75);                                  // nhà kho sau
+  open(a, [[13, 24], [13, 10], [14, 4], [23, 27]]);
+  for (const [x, y] of [[13, 24], [13, 10], [14, 4], [23, 27]]) a.room[y * a.w + x] = { wall: [T.paper, T.paperB], floor: T.carpet, h: 1.6 };
+  put(a, [[28, 21], [29, 21]], "U"); put(a, [[33, 17]], "Q"); put(a, [[28, 34]], "X"); put(a, [[18, 1]], "C"); put(a, [[23, 30]], "P");
+  put(a, [[1, 28]], "H"); put(a, [[6, 35]], "V"); put(a, [[1, 18]], "W"); put(a, [[56, 7]], "G"); put(a, [[3, 1], [4, 1], [5, 1]], "K"); put(a, [[1, 10]], "F");
+  put(a, [[35, 13], [36, 13], [37, 13], [38, 13]], "b"); put(a, [[1, 6]], "1"); put(a, [[34, 30]], "2"); put(a, [[42, 20]], "3");
+  [[8, 1], [10, 8], [1, 24], [1, 32], [4, 35], [10, 35], [25, 34], [32, 34], [19, 11], [16, 1], [21, 1], [45, 1], [52, 1], [56, 4], [56, 10], [56, 29], [56, 33], [48, 37], [24, 25]].forEach(([x, y]) => { if (a.grid[y]?.[x] === "#") windowAt(a, x, y); });
+  a.labels = [["Bếp", 3.5, 6], ["Phòng ăn", 18.5, 6], ["Kho", 38, 16.5], ["Nhà xe", 47.5, 7], ["Hành lang", 14.5, 18], ["Phòng khách", 7, 28], ["Sảnh chính", 28.5, 28], ["Hành lang bắc", 30, 6], ["Hành lang đông", 39, 26], ["Nhà kho sau", 50, 31]];
+  [[46, 27.5], [47.4, 27.5], [54.5, 35.4], [54.5, 34], [45, 35.4], [50, 35.5]].forEach(([x, y]) => a.sprites.push({ x, y, mesh: "crate", solid: .5 }));
+  a.sprites.push({ x: 51, y: 29, mesh: "table", solid: .95 }); a.sprites.push({ x: 53.6, y: 27.6, mesh: "bed", solid: .8 }); a.lights.push({ x: 50, y: 31, h: 1.3, i: .25, r: 1, g: .55, b: .3, f: .5 });
+  spr(a, 6, 26, T.sofa, .45, { rot: Math.PI / 2 }); spr(a, 4, 31, T.rockChair, .6, { solid: .4, rot: -2.3 }); spr(a, 18.5, 6, null, 0, { mesh: "table", solid: .95 }); spr(a, 18.8, 6.1, T.candle, .22, { base: .76 });
+  spr(a, 17.1, 6, T.chair, .55, { solid: .3, rot: 0 }); spr(a, 19.9, 6, T.chair, .55, { solid: .3, rot: Math.PI }); spr(a, 48, 6, T.car, .85, { rot: Math.PI / 2 });
+  spr(a, 35.5, 18.5, null, 0, { mesh: "crate", solid: .5 }); spr(a, 41, 15.5, null, 0, { mesh: "crate", solid: .5 }); spr(a, 28.5, 25, T.hangDoll, .7, { hang: 1 }); spr(a, 11.5, 33.5, T.doll, .34);
+  candle(a, 25, 32.6); candle(a, 3.5, 4); a.lights.push({ x: 18.8, y: 6.1, h: .95, i: .8, r: 1, g: .6, b: .3 });
+  [[14.5, 14], [30, 6.5], [39, 26.5], [28.5, 25], [28.5, 30.5], [7, 27], [4.5, 18], [3.5, 5], [7, 10.5], [48, 5], [38, 16.5], [18.5, 4]].forEach(([x, y]) => lamp(a, x, y));
+  a.lights.push({ x: 28.5, y: 33.6, h: .6, i: .5, r: 1, g: .1, b: .1, power: true });
+  a.bats = [[11, 11], [54, 35], [41, 3], [3, 21]];
 
   // ---------- LẦU 1 ----------
-  const b = makeFloor("t2", "Lầu 1", 40, 30, T.ceilBeam, [T.blue, T.blueB], T.wood, .045);
-  room(b, 2, 2, 14, 8, [T.blue, T.blueB], T.woodDk, 2.1, T.ceilWood);       // thư viện
-  room(b, 16, 2, 23, 8, [T.blue, T.blueB], T.wood, 1.85);        // chiếu nghỉ
-  room(b, 25, 2, 37, 8, [T.bathW, T.bathWB], T.bathF, 1.55);     // phòng tắm
-  room(b, 2, 10, 37, 11, [T.blue, T.blueB], T.carpetB, 1.55);    // hành lang
-  room(b, 2, 13, 11, 28, [T.rose, T.roseB], [T.wood, T.woodB], 1.7); // phòng Linh
-  room(b, 13, 13, 22, 28, [T.blue, T.blueB], T.wood, 1.8);      // phòng chơi
-  room(b, 24, 13, 37, 28, [T.blue, T.blueB], T.carpetB, 1.95, T.ceilWood);   // phòng bố mẹ
-  open(b, [[8, 9], [19, 9], [20, 9], [6, 12], [17, 12], [30, 12]]);
-  put(b, [[19, 1], [20, 1]], "N"); for (let x = 3; x <= 13; x++) put(b, [[x, 1]], "B"); put(b, [[1, 5]], "D"); put(b, [[31, 1]], "M"); put(b, [[38, 3], [38, 4]], "T");
-  [[1, 7], [38, 7], [1, 15], [1, 25], [3, 29], [10, 29], [22, 29], [38, 14], [38, 21], [38, 28]].forEach(([x, y]) => windowAt(b, x, y));
-  b.labels = [["Thư viện", 8, 5], ["Chiếu nghỉ", 19.5, 5], ["Phòng tắm", 31, 5], ["Hành lang", 19.5, 10.5], ["Phòng Linh", 6.5, 20], ["Phòng chơi", 17.5, 20], ["Phòng bố mẹ", 30.5, 20]];
-  put(b, [[30, 9]], "L"); put(b, [[1, 20], [38, 25]], "W"); put(b, [[6, 29]], "Y"); put(b, [[20, 29]], "7"); put(b, [[17, 29]], "8"); put(b, [[14, 29]], "9"); put(b, [[38, 18]], "J");
-  put(b, [[38, 10]], "4"); put(b, [[12, 20]], "1"); put(b, [[23, 24]], "2");
-  spr(b, 4.1, 15.4, null, 0, { mesh: "bed", solid: .75 }); spr(b, 6.2, 17.2, T.dollLinh, .34, { act: "doll" }); spr(b, 18, 22, T.horse, .45, { solid: .4, rot: Math.PI / 2 }); spr(b, 17, 16, T.hangDoll, .7, { hang: 1 });
-  spr(b, 30, 16, null, 0, { mesh: "bed", solid: .8 }); spr(b, 21, 14, T.doll, .34); spr(b, 36.5, 27.5, T.doll, .34); spr(b, 15, 27, T.doll, .34);
-  candle(b, 19.5, 4.5); candle(b, 9.5, 26.5); candle(b, 20.5, 26.5); candle(b, 35, 27);
-  [[10, 10.5], [28, 10.5], [20, 5.5], [8, 5], [31, 5], [7, 20], [17, 20], [31, 22]].forEach(([x, y]) => lamp(b, x, y));
-  b.bats = [[13, 7], [36, 7], [3, 27], [36, 14]];
+  const b = makeFloor("t2", "Lầu 1", 48, 37, T.ceilBeam, [T.blue, T.blueB], T.wood, .045);
+  room(b, 20, 12, 29, 22, T.hStripe || [T.blue, T.blueB], T.wood, 2.2, T.ceilWood); put(b, [[21, 13], [28, 13], [21, 21], [28, 21]], "I");   // chiếu nghỉ có cột
+  room(b, 2, 2, 14, 9, [T.blue, T.blueB], T.woodDk, 2.1, T.ceilWood);                         // thư viện
+  room(b, 34, 2, 40, 7, [T.bathW, T.bathWB], T.bathF, 1.55);                                  // phòng tắm nhỏ
+  room(b, 8, 10, 8, 23, [T.blue, T.blueB], T.carpetB, 1.55); room(b, 9, 17, 19, 17, [T.blue, T.blueB], T.carpetB, 1.55);   // trục hành lang tây
+  room(b, 37, 9, 37, 23, [T.blue, T.blueB], T.carpetB, 1.55); room(b, 30, 17, 36, 17, [T.blue, T.blueB], T.carpetB, 1.55);   // trục hành lang đông
+  room(b, 24, 23, 25, 25, [T.blue, T.blueB], T.carpetB, 1.55);
+  room(b, 2, 24, 11, 33, [T.rose, T.roseB], [T.wood, T.woodB], 1.7); cut(b, [[2, 24], [3, 24], [2, 25]]);   // phòng Linh
+  room(b, 14, 26, 24, 33, [T.blue, T.blueB], T.wood, 1.4);                                    // phòng chơi trần thấp như gác mái
+  room(b, 32, 24, 45, 34, [T.blue, T.blueB], T.carpetB, 1.95, T.ceilWood);                   // phòng bố mẹ
+  put(b, [[24, 11], [25, 11]], "N"); for (let x = 3; x <= 13; x++) put(b, [[x, 1]], "B"); put(b, [[1, 5]], "D"); put(b, [[36, 1]], "M"); put(b, [[41, 3], [41, 4]], "T");
+  put(b, [[37, 8]], "L"); put(b, [[1, 28], [46, 31]], "W"); put(b, [[6, 34]], "Y"); put(b, [[16, 34]], "7"); put(b, [[19, 34]], "8"); put(b, [[22, 34]], "9"); put(b, [[46, 28]], "J");
+  put(b, [[46, 25]], "4"); put(b, [[12, 28]], "1"); put(b, [[25, 30]], "2");
+  [[1, 8], [15, 4], [33, 4], [1, 31], [4, 34], [10, 34], [23, 34], [46, 33], [36, 35], [42, 35], [47, 29]].forEach(([x, y]) => { if (b.grid[y]?.[x] === "#") windowAt(b, x, y); });
+  b.labels = [["Thư viện", 8, 5.5], ["Chiếu nghỉ", 24.5, 17], ["Phòng tắm", 37, 4.5], ["Hành lang", 8.5, 17], ["Hành lang đông", 37, 17], ["Phòng Linh", 6.5, 29], ["Phòng chơi", 19, 29.5], ["Phòng bố mẹ", 38.5, 29]];
+  spr(b, 9.6, 31.6, null, 0, { mesh: "bed", solid: .75 }); spr(b, 7.5, 31.4, T.dollLinh, .34, { act: "doll" }); spr(b, 18, 30, T.horse, .45, { solid: .4, rot: Math.PI / 2 }); spr(b, 21, 28, T.hangDoll, .7, { hang: 1 });
+  spr(b, 40, 27, null, 0, { mesh: "bed", solid: .8 }); spr(b, 23, 27, T.doll, .34); spr(b, 44.5, 33.5, T.doll, .34); spr(b, 15, 33, T.doll, .34);
+  candle(b, 24.5, 15); candle(b, 9.5, 32.5); candle(b, 20.5, 32.5); candle(b, 44, 33);
+  [[8.5, 14], [37.5, 13], [24.5, 17], [8, 5], [37, 4.5], [7, 29], [19, 29.5], [38.5, 29], [14, 17.5], [33, 17.5]].forEach(([x, y]) => lamp(b, x, y));
+  b.bats = [[13, 8], [40, 7], [3, 33], [44, 25]];
 
   // ---------- TẦNG HẦM ----------
-  const c = makeFloor("b1", "Tầng hầm", 30, 20, T.ceilB, [T.concP, T.concB], T.concF, .03);
-  room(c, 2, 2, 11, 8, [T.concP, T.concB], [T.concF, T.concFB], 1.6); // phòng nồi hơi
-  room(c, 13, 2, 16, 8, T.conc, T.concF, 1.4); room(c, 18, 2, 27, 8, [T.conc, T.concB], T.concF, 1.5);
-  room(c, 2, 10, 27, 11, [T.concP, T.concB], [T.concF, T.concFB], 1.4); room(c, 6, 13, 23, 18, [T.conc, T.concB], [T.concF, T.concFB], 1.8);
-  open(c, [[7, 9], [14, 9], [15, 9], [22, 9], [14, 12], [15, 12]]);
-  c.labels = [["Phòng nồi hơi", 6.5, 5], ["Kho", 22.5, 5], ["Hành lang", 14.5, 10.5], ["Phòng thờ", 14.5, 16]];
-  put(c, [[14, 1], [15, 1]], "u"); put(c, [[6, 1]], "Z"); put(c, [[1, 4], [1, 5]], "O"); put(c, [[28, 5]], "R"); put(c, [[14, 19], [15, 19]], "A");
-  put(c, [[5, 15]], "3"); put(c, [[24, 15]], "5"); put(c, [[10, 19]], "3");
-  c.over[15 * 30 + 14] = T.rq[0]; c.over[15 * 30 + 15] = T.rq[1]; c.over[16 * 30 + 14] = T.rq[2]; c.over[16 * 30 + 15] = T.rq[3];
-  for (let k = 0; k < 6; k++) candle(c, 15 + Math.cos(k * 1.047) * 1.8, 16 + Math.sin(k * 1.047) * 1.8, false);
-  c.lights.push({ x: 15, y: 14.6, i: .8, r: 1, g: .55, b: .25 }, { x: 15, y: 17.4, i: .8, r: 1, g: .55, b: .25 }, { x: 14.5, y: 18.6, i: .5, r: 1, g: .55, b: .25 });
-  [[10, 15], [20, 15], [8, 17.5], [21, 17.5], [12, 14]].forEach(([x, y]) => spr(c, x, y, T.hangDoll, .7, { hang: 1 }));
-  spr(c, 20, 4, null, 0, { mesh: "crate", solid: .5 }); spr(c, 26, 3.5, null, 0, { mesh: "crate", solid: .5 });
-  [[7, 5], [14.5, 10.5], [22, 5], [5, 10.5], [24, 10.5]].forEach(([x, y]) => lamp(c, x, y));
-  c.bats = [[26, 7.5], [3, 11], [22, 17.5]];
+  const c = makeFloor("b1", "Tầng hầm", 32, 25, T.ceilB, [T.concP, T.concB], T.concF, .03);
+  room(c, 12, 2, 18, 5, T.conc, T.concF, 1.4);                                                 // chân cầu thang
+  room(c, 15, 6, 15, 9, [T.concP, T.concB], [T.concF, T.concFB], 1.35); room(c, 5, 10, 25, 11, [T.concP, T.concB], [T.concF, T.concFB], 1.4);   // đường hầm
+  room(c, 2, 2, 9, 8, [T.concP, T.concB], [T.concF, T.concFB], 1.6); room(c, 6, 9, 6, 9, [T.concP, T.concB], T.concF, 1.4);   // phòng nồi hơi
+  room(c, 22, 2, 29, 8, [T.conc, T.concB], T.concF, 1.5); room(c, 25, 9, 25, 9, [T.conc, T.concB], T.concF, 1.4);   // phòng chứa đồ
+  room(c, 15, 12, 15, 13, [T.concP, T.concB], [T.concF, T.concFB], 1.35);
+  room(c, 6, 14, 24, 21, [T.conc, T.concB], [T.concF, T.concFB], 1.8); cut(c, [[6, 14], [7, 14], [6, 15], [24, 14], [23, 14], [24, 15], [6, 21], [6, 20], [7, 21], [24, 21], [24, 20], [23, 21]]);   // phòng thờ bát giác
+  c.labels = [["Phòng nồi hơi", 5.5, 5], ["Phòng chứa đồ", 25.5, 5], ["Hành lang", 15, 10.5], ["Phòng thờ", 15, 18]];
+  put(c, [[14, 1], [15, 1]], "u"); put(c, [[6, 1]], "Z"); put(c, [[1, 4], [1, 5]], "O"); put(c, [[30, 5]], "R"); put(c, [[14, 22], [15, 22]], "A");
+  put(c, [[5, 17]], "3"); put(c, [[25, 17]], "5"); put(c, [[10, 22]], "3");
+  c.over[17 * 32 + 14] = T.rq[0]; c.over[17 * 32 + 15] = T.rq[1]; c.over[18 * 32 + 14] = T.rq[2]; c.over[18 * 32 + 15] = T.rq[3];
+  for (let k = 0; k < 6; k++) candle(c, 15 + Math.cos(k * 1.047) * 1.8, 18 + Math.sin(k * 1.047) * 1.8, false);
+  c.lights.push({ x: 15, y: 16.6, i: .8, r: 1, g: .55, b: .25 }, { x: 15, y: 19.4, i: .8, r: 1, g: .55, b: .25 }, { x: 14.5, y: 21.4, i: .5, r: 1, g: .55, b: .25 });
+  [[10, 16], [20, 16], [9, 19.5], [21, 19.5], [12, 15]].forEach(([x, y]) => spr(c, x, y, T.hangDoll, .7, { hang: 1 }));
+  spr(c, 24, 4, null, 0, { mesh: "crate", solid: .5 }); spr(c, 28, 3.5, null, 0, { mesh: "crate", solid: .5 });
+  [[5.5, 5], [15, 10.5], [25.5, 5], [7, 10.5], [23, 10.5], [15, 3.5]].forEach(([x, y]) => lamp(c, x, y));
+  c.bats = [[28, 7.5], [3, 7], [22, 19.5]];
 
   // Phân bổ pin theo cấp độ
   const all = []; for (const f of Object.values(FLOORS)) for (const p of f.bats) all.push([f, p]);
   all.sort(() => Math.random() - .5).slice(0, D.bat).forEach(([f, [x, y]]) => spr(f, x, y, T.battery, .18, { kind: "battery" }));
+  // tọa độ cũ (cầu thang, phim mở đầu) → bố cục mới
+  const MAPH = {
+    t1: [[[2, 2, 12, 10], [2, 9, 12, 12]], [[14, 2, 21, 10], [24, 22, 33, 33]], [[23, 2, 28, 10], [34, 14, 42, 19]], [[30, 2, 37, 10], [40, 2, 55, 12]], [[2, 12, 37, 13], [34, 26, 43, 26]],
+      [[2, 15, 14, 28], [2, 22, 12, 34]], [[16, 15, 23, 28], [24, 22, 33, 33]], [[25, 15, 37, 28], [15, 2, 22, 10]], [[41, 15, 52, 27], [44, 26, 55, 36]]],
+    t2: [[[2, 2, 14, 8], [2, 2, 14, 9]], [[16, 2, 23, 8], [20, 12, 29, 22]], [[25, 2, 37, 8], [34, 2, 40, 7]], [[2, 10, 37, 11], [9, 17, 36, 17]], [[2, 13, 11, 28], [2, 24, 11, 33]], [[13, 13, 22, 28], [14, 26, 24, 33]], [[24, 13, 37, 28], [32, 24, 45, 34]]],
+    b1: [[[2, 2, 11, 8], [2, 2, 9, 8]], [[13, 2, 16, 8], [12, 2, 18, 5]], [[18, 2, 27, 8], [22, 2, 29, 8]], [[2, 10, 27, 11], [5, 10, 25, 11]], [[6, 13, 23, 18], [6, 14, 24, 21]]],
+  };
+  const SPOT = { t1: [[18, 2.6, 28.5, 22.6], [25.5, 2.6, 34.6, 17.5]], t2: [[20, 2.6, 24.5, 12.6]], b1: [[15, 2.6, 14.5, 2.6]] };
+  for (const f of [a, b, c]) {
+    f.remapTravel = 1;
+    f.remap = (x, y) => { for (const [ox, oy, nx, ny] of SPOT[f.id] || []) if (Math.abs(x - ox) < .01 && Math.abs(y - oy) < .01) return [nx, ny];
+      for (const [o, n] of MAPH[f.id]) if (x >= o[0] && x < o[2] + 1 && y >= o[1] && y < o[3] + 1) { const u = (x - o[0]) / (o[2] + 1 - o[0]), v = (y - o[1]) / (o[3] + 1 - o[1]); return [n[0] + u * (n[2] + 1 - n[0]), n[1] + v * (n[3] + 1 - n[1])]; }
+      return [x, y]; };
+  }
   // Texture sàn từng ô
   for (const f of Object.values(FLOORS)) {
     f.floorT = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
@@ -1075,7 +1098,7 @@ let ac, heartRate = 1400;
 let beatOn = false;
 function startAudio() {
   ensureAudio(); Music.start(MAPID);
-  if (!beatOn) { beatOn = true; (function beat() { const n = ac.currentTime; thump(n, .45); thump(n + .22, .3); setTimeout(beat, heartRate); })(); }
+  if (!beatOn) { beatOn = true; (function beat() { const n = ac.currentTime; if (!S.ending && !(typeof ENDSONG !== "undefined" && ENDSONG.on)) { thump(n, .45); thump(n + .22, .3); } setTimeout(beat, Math.min(heartRate, 1400)); })(); }
 }
 function thump(at, vol) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(70, at); o.frequency.exponentialRampToValueAtTime(35, at + .15); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + .2); o.connect(g); g.connect(BUS.sfx); o.start(at); o.stop(at + .25); }
 function noise(dur, freq, vol, q = 1, delay = 0) {
@@ -2057,34 +2080,126 @@ function torchAt(f, x, y) {
   f.grid[y][x] = "i";
   for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (f.grid[y + dy]?.[x + dx] === ".") { f.lights.push({ x: x + .5 + dx * .78, y: y + .5 + dy * .78, h: 1.05, i: .9, r: 1, g: .55, b: .22, f: .5 }); break; }
 }
+// ---- Bố cục lâu đài MỚI (bản 78): không còn "hành lang thẳng + phòng vuông" ----
+//  · Sân trong lộ thiên ở giữa (giếng cổ, cây chết, tượng vỡ, vòm cuốn bốn phía)
+//  · Tháp canh TRÒN · Nhà nguyện hình CHỮ THẬP · Kho vũ khí hình chữ L · Thư viện mê cung kệ sách chật chội
+//  · Hành lang chân dung hẹp, gấp khúc · Đại sảnh hai hàng cột · Phòng ăn · Nhà bếp + hầm rượu ám khói
+//  · Mỗi khu một vật liệu & màu riêng (gỗ ốp, đá vôi trắng, gấm đỏ, đá rêu, gạch ám khói, đá cẩm thạch caro…)
+function buildCastleTexturesV2() {
+  const brick = (g, base, mortar, var_) => { R(g, 0, 0, 128, 128, mortar); for (let y = 0, r = 0; y < 128; y += 10, r++) for (let x = (r % 2) * -12; x < 128; x += 24) { const c = base.map(v => v + (rnd() - .5) * var_ | 0); R(g, x + 1, y + 1, 22, 8, `rgb(${c})`); } };
+  T.cPanel = tex(g => { R(g, 0, 0, 128, 128, "#2a1a10"); for (let x = 0; x < 128; x += 32) { R(g, x + 3, 6, 26, 54, "#3a2414"); R(g, x + 3, 66, 26, 56, "#3a2414"); R(g, x + 5, 8, 22, 50, "#2e1c10"); R(g, x + 5, 68, 22, 52, "#2e1c10"); } R(g, 0, 60, 128, 6, "#4a3018"); for (let i = 0; i < 200; i++) R(g, rnd() * 128, rnd() * 128, 1, 4, "rgba(0,0,0,.18)"); });
+  T.cLime = tex(g => { brick(g, [178, 172, 156], "#8c8678", 18); for (let i = 0; i < 6; i++) stain(g, rnd() * 128, rnd() * 128, 8 + rnd() * 10, "rgba(70,80,60,.18)"); });
+  T.cLimeF = tex(g => { R(g, 0, 0, 128, 128, "#7e786a"); for (let y = 0; y < 128; y += 32) for (let x = 0; x < 128; x += 32) { const c = 150 + rnd() * 20 | 0; R(g, x + 1, y + 1, 30, 30, `rgb(${c},${c - 6},${c - 18})`); } grime(g, 128, 128, 600, .25); });
+  T.cDamask = tex(g => { R(g, 0, 0, 128, 128, "#4a0c10"); g.fillStyle = "#6a1a1c"; for (let y = 0; y < 128; y += 32) for (let x = (y / 32) % 2 * 16; x < 128; x += 32) { g.beginPath(); g.moveTo(x + 16, y + 2); g.lineTo(x + 28, y + 16); g.lineTo(x + 16, y + 30); g.lineTo(x + 4, y + 16); g.fill(); } R(g, 0, 100, 128, 28, "#2a1a10"); R(g, 0, 100, 128, 3, "#8a6a2a"); grime(g, 128, 128, 400, .2); });
+  T.cMossW = tex(g => { stoneWall(g, 128, 128, "#3a4034"); for (let i = 0; i < 26; i++) stain(g, rnd() * 128, 60 + rnd() * 68, 6 + rnd() * 14, "rgba(40,70,30,.4)"); for (let i = 0; i < 12; i++) R(g, rnd() * 128, 0, 1.5, 20 + rnd() * 60, "rgba(30,60,25,.5)"); });
+  T.cCobble = tex(g => { R(g, 0, 0, 128, 128, "#1c1e1a"); for (let i = 0; i < 70; i++) { const c = 58 + rnd() * 30 | 0; E(g, rnd() * 128, rnd() * 128, 7 + rnd() * 5, 5 + rnd() * 4, `rgb(${c},${c + 2},${c - 4})`); } for (let i = 0; i < 40; i++) R(g, rnd() * 128, rnd() * 128, 2, 2, "rgba(60,90,40,.6)"); });
+  T.cSky = tex(g => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "#0a0e18"); gr.addColorStop(1, "#141a26"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 40; i++) R(g, rnd() * 128, rnd() * 128, 1, 1, "rgba(220,230,255,.6)"); for (let i = 0; i < 6; i++) E(g, rnd() * 128, rnd() * 128, 30, 10, "rgba(40,46,60,.5)"); });
+  T.cSoot = tex(g => { brick(g, [96, 40, 30], "#2a1a14", 26); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "rgba(0,0,0,.75)"); gr.addColorStop(.6, "rgba(0,0,0,.15)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+  T.cKitF = tex(g => { R(g, 0, 0, 128, 128, "#3a2418"); for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 * 8; x < 128; x += 16) { const c = 90 + rnd() * 30 | 0; R(g, x + 1, y + 1, 14, 14, `rgb(${c},${c * .55 | 0},${c * .4 | 0})`); } grime(g, 128, 128, 900, .35); });
+  T.cChecker = tex(g => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const w = (x + y) % 2; R(g, x * 64, y * 64, 64, 64, w ? "#c8c2b4" : "#1c1a1c"); for (let i = 0; i < 18; i++) R(g, x * 64 + rnd() * 64, y * 64 + rnd() * 64, 1 + rnd() * 20, 1, w ? "rgba(120,110,100,.35)" : "rgba(90,90,100,.25)"); } grime(g, 128, 128, 700, .25); });
+  T.cParquet = tex(g => { R(g, 0, 0, 128, 128, "#3a2414"); for (let y = 0; y < 128; y += 16) for (let x = 0; x < 128; x += 32) { const o = (y / 16) % 2 ? 16 : 0, c = 70 + rnd() * 24 | 0; R(g, (x + o) % 128, y + 1, 31, 14, `rgb(${c + 30},${c},${c * .6 | 0})`); } grime(g, 128, 128, 400, .25); });
+  T.cIronW = tex(g => { stoneWall(g, 128, 128, "#34302c"); for (const y of [30, 94]) { R(g, 0, y, 128, 6, "#1a1816"); for (let x = 6; x < 128; x += 20) E(g, x, y + 3, 2.4, 2.4, "#5a5048"); } });
+  T.cTowerF = tex(g => { R(g, 0, 0, 128, 128, "#2a2824"); for (let r = 8; r < 92; r += 14) { g.strokeStyle = "#1a1816"; g.lineWidth = 2; g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.stroke(); } for (let a = 0; a < 12; a++) { g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a * .52) * 90, 64 + Math.sin(a * .52) * 90); g.stroke(); } grime(g, 128, 128, 700, .3); });
+}
+// tọa độ cũ (phim mở đầu, điểm đến cầu thang, điểm xuất phát) → vị trí tương ứng trong bố cục mới
+const CASTLE_MAP = [
+  [[2, 2, 11, 10], [2, 2, 17, 13]], [[13, 2, 18, 10], [5, 17, 12, 24]], [[20, 2, 26, 10], [21, 2, 34, 10]], [[28, 2, 37, 10], [38, 2, 53, 6]],
+  [[2, 12, 37, 13], [21, 12, 34, 26]], [[2, 15, 11, 29], [6, 28, 11, 44]], [[13, 15, 26, 29], [18, 32, 37, 43]], [[28, 15, 37, 29], [38, 14, 53, 24]], [[41, 16, 52, 28], [41, 37, 49, 43]]];
+function castleRemap(x, y) {
+  if (Math.abs(x - 16) < 2 && y < 4) return [6.3, 20.5];        // từ tháp xuống → đứng trong tháp tròn, ngay cầu thang
+  if (Math.abs(x - 23.5) < 2 && y < 4) return [27.5, 2.6];      // từ hầm mộ lên → trước cửa đá trong phòng ngai vàng
+  for (const [o, n] of CASTLE_MAP) if (x >= o[0] && x < o[2] + 1 && y >= o[1] && y < o[3] + 1) {
+    const u = (x - o[0]) / (o[2] + 1 - o[0]), v = (y - o[1]) / (o[3] + 1 - o[1]); return [n[0] + u * (n[2] + 1 - n[0]), n[1] + v * (n[3] + 1 - n[1])]; }
+  return [27.5, 40];
+}
+function castleDecorV2(v, f) {
+  if (f.id === "c1") {
+    for (let y = 33; y <= 43; y += 2) box(v, 18, 4.3, y, 38, 4.45, y + .3, T.darkwood);                      // xà gỗ trần đại sảnh
+    for (const y of [35, 40]) box(v, 18, 3.4, y + .2, 38, 3.75, y + .8, T.stoneW);                            // vòm nối hai hàng cột
+    for (let x = 21; x <= 34; x += 3) { box(v, x, 2.4, 12, x + 1, 2.7, 12.4, T.stoneW); box(v, x, 2.4, 26.6, x + 1, 2.7, 27, T.stoneW); }   // vòm cuốn quanh sân trong
+    box(v, 21, 2.7, 12, 35, 3.0, 12.6, T.stoneW); box(v, 21, 2.7, 26.4, 35, 3.0, 27, T.stoneW);
+    for (let x = 6; x <= 11; x++) box(v, x + .1, 3.5, 28, x + .2, 3.8, 45, T.stoneW);                         // gân vòm nhà nguyện
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; box(v, 8.9 + Math.cos(a) * 3.3 - .08, 3.7, 20.9 + Math.sin(a) * 3.3 - .08, 8.9 + Math.cos(a) * 3.3 + .08, 4.1, 20.9 + Math.sin(a) * 3.3 + .08, T.darkwood); }
+  }
+  if (f.id === "c3") for (const x of [6.5, 19.5]) box(v, x - .25, 1.8, 3, x + .25, 2.0, 15, T.stoneW);
+}
 function buildCastle() {
-  const a = makeFloor("c1", "Đại Sảnh", 54, 31, T.stoneCeil, [T.stoneW, T.stoneWB], T.flag, .035);
-  room(a, 2, 2, 11, 10, [T.stoneW, T.stoneWB], T.woodDk, 2.4, T.ceilWood); room(a, 13, 2, 18, 10, T.stoneW, T.flag, 2.2); room(a, 20, 2, 26, 10, [T.stoneW, T.stoneWB], T.carpet, 3.4, T.ceilVault);
-  room(a, 28, 2, 37, 10, T.stoneW, T.flag, 2.4); room(a, 2, 12, 37, 13, [T.stoneW, T.stoneWB], T.carpet, 2.3, T.ceilVault); room(a, 2, 15, 11, 29, T.stoneW, T.flag, 3.8, T.ceilVault);
-  room(a, 13, 15, 26, 29, [T.stoneW, T.stoneWB], T.flag, 4.6, T.ceilVault); room(a, 28, 15, 37, 29, T.stoneW, T.woodDk, 2.8, T.ceilWood);
-  put(a, [[15, 17], [15, 21], [15, 25], [24, 17], [24, 21], [24, 25]], "I"); a.decor = castleDecor; a.colMat = T.stoneW;
-  a.labels = [["Thư viện", 6.5, 6], ["Cầu thang tháp", 15.5, 6], ["Ngai vàng", 23, 6], ["Kho vũ khí", 32.5, 6], ["Hành lang", 19.5, 12.6], ["Nhà nguyện", 6.5, 22], ["Đại sảnh", 19.5, 22], ["Phòng ăn", 32.5, 22]];
-  room(a, 41, 16, 52, 28, [T.stoneW, T.stoneWB], T.flag, 2.8, T.ceilVault); for (const x of [38, 39, 40]) { a.grid[22][x] = "."; a.room[22 * a.w + x] = { wall: T.stoneW, floor: T.flag, h: 1.9 }; }
-  put(a, [[46, 22]], "I");
-  [[43, 18.6], [50, 18.6]].forEach(([x, y]) => a.sprites.push({ x, y, k: "coffin", rot: 0, solid: .5 }));
-  [[44, 24.5], [49, 24.5], [46.5, 26.6]].forEach(([x, y]) => a.sprites.push({ x, y, k: "chains", hang: 1 }));
-  [[42.5, 27.2], [51, 27.2]].forEach(([x, y]) => a.sprites.push({ x, y, k: "bones" }));
-  a.sprites.push({ x: 46.5, y: 16.7, k: "armor", rot: Math.PI / 2, solid: .4 }); a.lights.push({ x: 46.5, y: 20, h: 1.6, i: .5, r: 1, g: .42, b: .18, f: .5 });
-  a.labels.push(["Phòng tra tấn", 46.5, 22.6]);
-  open(a, [[7, 11], [23, 11], [32, 11], [7, 14], [19, 14], [20, 14], [32, 14]]);
-  put(a, [[16, 11]], "L"); put(a, [[15, 1], [16, 1]], "j"); put(a, [[23, 1]], "s"); put(a, [[21, 1], [25, 1]], "g"); put(a, [[19, 30]], "k"); put(a, [[21, 30]], "P");
-  for (let x = 3; x <= 10; x++) put(a, [[x, 1]], "B");
-  put(a, [[38, 4], [38, 7]], "h"); put(a, [[1, 18], [1, 20], [1, 22], [1, 24], [6, 30], [4, 30], [8, 30]], "v"); [[2.5, 21], [2.5, 25]].forEach(([x, y]) => a.lights.push({ x, y, h: 2, i: .35, r: .55, g: .45, b: .9, f: .3 })); put(a, [[1, 27], [38, 26], [16, 30], [23, 30]], "W");
-  [[1, 4], [1, 12], [38, 13], [14, 30], [25, 30], [1, 17], [38, 17], [29, 1], [36, 1], [38, 22], [13, 1], [18, 1]].forEach(([x, y]) => torchAt(a, x, y));
+  const a = makeFloor("c1", "Đại Sảnh", 56, 47, T.stoneCeil, [T.stoneW, T.stoneWB], T.flag, .035);
+  const SW = [T.stoneW, T.stoneWB];
+  // 1. Phòng ngai vàng — tường gấm đỏ, thảm đỏ, trần vòm cao
+  room(a, 21, 2, 34, 10, T.cDamask, T.carpet, 3.4, T.ceilVault);
+  // 2. Sân trong lộ thiên — đá cuội rêu phong, trời đêm
+  room(a, 21, 12, 34, 26, T.cMossW, T.cCobble, 6.5, T.cSky);
+  open(a, [[27, 11], [28, 11]]); for (const [x, y] of [[27, 11], [28, 11]]) a.room[y * a.w + x] = { wall: T.cDamask, floor: T.carpet, h: 2.8, ceil: T.ceilVault };
+  // 3. Thư viện — ốp gỗ tối, kệ sách xếp thành mê cung lối đi hẹp
+  room(a, 2, 2, 17, 13, T.cPanel, T.woodDk, 3.0, T.ceilWood);
+  for (let x = 3; x <= 16; x++) put(a, [[x, 1]], "B");
+  for (const y of [5, 9]) for (const [x0, x1] of [[4, 7], [10, 15]]) for (let x = x0; x <= x1; x++) a.grid[y][x] = "B";
+  a.grid[5][12] = "."; a.grid[9][5] = ".";   // khe hở xuyên qua dãy kệ
+  // 4. Hành lang chân dung — hẹp, gấp khúc, thảm đỏ
+  const corr = (x0, y0, x1, y1) => room(a, x0, y0, x1, y1, [T.stoneW, T.stoneWB], T.carpet, 2.3, T.ceilVault);
+  corr(18, 7, 19, 7); corr(19, 7, 19, 24); corr(15, 24, 19, 24); corr(15, 24, 15, 32); corr(14, 20, 18, 20);
+  open(a, [[20, 9], [20, 16], [20, 22]]); for (const [x, y] of [[20, 9], [20, 16], [20, 22]]) a.room[y * a.w + x] = { wall: SW, floor: T.carpet, h: 2.3, ceil: T.ceilVault };
+  // 5. Tháp canh hình tròn — có cửa đồng khóa (L) và cầu thang xoắn lên đỉnh (j)
+  for (let y = 16; y <= 26; y++) for (let x = 4; x <= 14; x++) if (Math.hypot(x + .5 - 8.9, y + .5 - 20.9) < 3.75) { a.grid[y][x] = "."; a.room[y * a.w + x] = { wall: SW, floor: T.cTowerF, h: 4.2, ceil: T.ceilWood }; }
+  a.grid[20][13] = "L"; put(a, [[4, 20], [4, 21]], "j");
+  // 6. Nhà nguyện hình chữ thập — đá vôi trắng, kính màu
+  room(a, 6, 28, 11, 44, T.cLime, T.cLimeF, 3.8, T.ceilVault); room(a, 2, 33, 15, 37, T.cLime, T.cLimeF, 3.8, T.ceilVault);
+  put(a, [[5, 41], [12, 43], [1, 35], [16, 35], [5, 30], [12, 30]], "v");
+  // 7. Đại sảnh — sàn cẩm thạch caro, hai hàng cột, cổng thành phía nam
+  room(a, 18, 32, 37, 43, SW, T.cChecker, 4.6, T.ceilVault);
+  put(a, [[21, 35], [25, 35], [30, 35], [34, 35], [21, 40], [25, 40], [30, 40], [34, 40]], "I");
+  put(a, [[27, 44]], "k"); put(a, [[28, 44]], "k");
+  room(a, 27, 27, 28, 31, SW, T.carpet, 2.6, T.ceilVault);                                    // lối từ sân trong xuống đại sảnh
+  room(a, 12, 40, 17, 40, [T.stoneW, T.stoneWB], T.carpet, 2.3, T.ceilVault);                 // lối nhà nguyện ↔ đại sảnh
+  // 8. Phòng ăn — sàn gỗ lát xương cá, trần cao
+  room(a, 38, 14, 53, 24, [T.stoneW, T.stoneWB], T.cParquet, 3.6, T.ceilWood); room(a, 35, 19, 37, 20, SW, T.carpet, 2.4, T.ceilVault);
+  // 9. Kho vũ khí hình chữ L — đá thô, đai sắt
+  room(a, 38, 2, 53, 6, T.cIronW, T.flag, 2.4, T.stoneCeil); room(a, 48, 7, 53, 11, T.cIronW, T.flag, 2.4, T.stoneCeil);
+  room(a, 35, 5, 37, 5, T.cIronW, T.flag, 2.2, T.stoneCeil); room(a, 44, 7, 45, 13, T.cIronW, T.flag, 2.2, T.stoneCeil);
+  put(a, [[54, 8], [54, 10]], "h");
+  // 10. Nhà bếp & hầm rượu — gạch đỏ ám khói
+  room(a, 40, 26, 50, 34, T.cSoot, T.cKitF, 2.6, T.stoneCeil); room(a, 38, 33, 39, 33, T.cSoot, T.cKitF, 2.3, T.stoneCeil); room(a, 45, 25, 45, 25, T.cSoot, T.cKitF, 2.3, T.stoneCeil);
+  room(a, 41, 37, 49, 43, T.cSoot, T.flag, 2.1, T.stoneCeil); room(a, 45, 35, 45, 36, T.cSoot, T.flag, 2.1, T.stoneCeil);
+  // cửa đá huy hiệu, cờ dòng họ, chân dung
+  put(a, [[27, 1]], "s"); put(a, [[23, 1], [32, 1]], "g"); put(a, [[20, 5]], "P");
+  put(a, [[23, 4], [23, 8], [32, 4], [32, 8]], "I");
+  // rèm nhung để trốn
+  put(a, [[17, 33], [38, 38], [20, 2], [16, 14]], "W");
+  a.decor = castleDecorV2; a.colMat = T.stoneW; a.remap = castleRemap; a.arriveX = 27.5; a.arriveY = 41;
+  a.labels = [["Thư viện", 9.5, 11, 10], ["Hành lang chân dung", 19.5, 14, 4], ["Tháp canh", 8.9, 20.9, 6], ["Ngai vàng", 27.5, 6, 8], ["Sân trong", 27.5, 19.5, 10], ["Nhà nguyện", 8.5, 36, 9],
+    ["Đại sảnh", 27.5, 38, 12], ["Phòng ăn", 45.5, 19, 9], ["Kho vũ khí", 46, 4, 7], ["Nhà bếp", 45, 30, 7], ["Hầm rượu", 45, 40, 6], ["Hành lang chính", 27.5, 29, 3]];
+  // đuốc & ánh sáng riêng từng khu
+  [[20, 3], [35, 3], [20, 10], [35, 9], [1, 4], [18, 3], [1, 11], [37, 34], [37, 42], [18, 42], [26, 44], [29, 44], [53, 15], [37, 16], [53, 23], [55, 3], [37, 3], [55, 9], [39, 26], [51, 30], [40, 43], [50, 40]].forEach(([x, y]) => { if (a.grid[y]?.[x] === "#") torchAt(a, x, y); });
+  for (const [x, y] of [[24, 15], [31, 15], [24, 24], [31, 24], [27.5, 19.5]]) a.lights.push({ x, y, h: 3.4, i: .95, r: .55, g: .68, b: 1, f: .15 });   // ánh trăng sân trong
+  a.lights.push({ x: 8.5, y: 31, h: 2.4, i: .8, r: .5, g: .6, b: 1, f: .3 }, { x: 8.5, y: 41, h: 2.4, i: .55, r: .9, g: .4, b: .7, f: .3 }, { x: 4, y: 35, h: 2.2, i: .5, r: .4, g: .9, b: .5, f: .3 });   // kính màu nhà nguyện
+  a.lights.push({ x: 45, y: 27.5, h: .8, i: 1.1, r: 1, g: .45, b: .15, f: .6 });   // bếp lò
+  for (const [x, y] of [[6, 3.6], [13, 3.6], [6, 11.6], [13, 11.6], [9, 7], [3, 11]]) a.lights.push({ x, y, h: 1.3, i: .9, r: 1, g: .72, b: .38, f: .45 });
+  a.lights.push({ x: 8.9, y: 20.9, h: 2.6, i: .8, r: .7, g: .75, b: 1, f: .3 }, { x: 15.5, y: 28, h: 1.6, i: .5, r: 1, g: .55, b: .25, f: .5 }, { x: 19.5, y: 12, h: 1.6, i: .5, r: 1, g: .55, b: .25, f: .5 });   // nến thư viện
   const K = (f, x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o });
-  K(a, 6, 6, "lorebook", { act: "lore", reach: 1.9, wide: .5, solid: .6 }); K(a, 23, 4, "throne", { rot: Math.PI / 2, solid: .6 });
-  K(a, 19.5, 18.5, "chandelier", { hang: 1 }); K(a, 19.5, 24.5, "chandelier", { hang: 1 }); a.lights.push({ x: 19.5, y: 18.5, h: 1.1, i: .9, r: 1, g: .6, b: .3, f: .35 }, { x: 19.5, y: 24.5, h: 1.1, i: .9, r: 1, g: .6, b: .3, f: .35 });
-  K(a, 33, 8, "chest", { act: "chest", rot: -Math.PI / 2, reach: 1.8, wide: .5, solid: .5 }); [[30, 3.5], [35.5, 3.5], [30, 8], [16, 22], [23, 22]].forEach(([x, y]) => K(a, x, y, "armor", { rot: Math.PI / 2, solid: .35 }));
-  ["R", "B", "G"].forEach((c, i) => K(a, 4 + i * 2.5, 21.5, "cand", { act: "cand", idx: i, col: c, reach: 1.8, solid: .3 }));
-  K(a, 6.5, 16.6, "altarC", { rot: Math.PI / 2, solid: .7 }); [[4, 25], [9, 25], [4, 27.5], [9, 27.5]].forEach(([x, y]) => K(a, x, y, "pew", { rot: -Math.PI / 2, solid: .6 }));
-  a.sprites.push({ x: 31, y: 18.5, mesh: "table", solid: .95 }, { x: 31, y: 25, mesh: "table", solid: .95 }); K(a, 31.4, 18.6, "cloche", { base: .76, act: "plate", reach: 1.9 });
-  [[29.6, 18.5, 0], [32.4, 18.5, Math.PI], [29.6, 25, 0], [32.4, 25, Math.PI]].forEach(([x, y, r]) => a.sprites.push({ x, y, t: T.chair, rot: r, solid: .3 }));
-  [[15, 27], [24, 17], [10, 3], [36, 27]].forEach(([x, y]) => K(a, x, y, "bones"));
+  // thư viện
+  K(a, 9.5, 11.6, "lorebook", { act: "lore", reach: 1.9, wide: .5, solid: .6 }); K(a, 3.2, 7, "lorebook", { solid: .5 });
+  // phòng ngai vàng
+  K(a, 27.5, 4.6, "throne", { rot: Math.PI / 2, solid: .6 });
+  // đại sảnh
+  for (const y of [35, 40]) K(a, 27.5, y + 2.5, "chandelier", { hang: 1 }); a.lights.push({ x: 27.5, y: 37.5, h: 2.6, i: 1.0, r: 1, g: .6, b: .3, f: .35 }, { x: 27.5, y: 42.5, h: 2.6, i: .9, r: 1, g: .6, b: .3, f: .35 });
+  [[19, 34], [36, 34], [19, 42], [36, 42], [23, 37.5], [32, 37.5]].forEach(([x, y]) => K(a, x, y, "armor", { rot: x < 27 ? 0 : Math.PI, solid: .35 }));
+  // kho vũ khí
+  K(a, 40.5, 4, "chest", { act: "chest", rot: 0, reach: 1.8, wide: .5, solid: .5 }); [[42, 2.6], [47, 2.6], [51, 2.6], [52.6, 9]].forEach(([x, y]) => K(a, x, y, "armor", { rot: Math.PI / 2, solid: .35 }));
+  // nhà nguyện
+  ["R", "B", "G"].forEach((c, i) => K(a, 7 + i * 1.5, 30.4, "cand", { act: "cand", idx: i, col: c, reach: 1.8, solid: .3 }));
+  K(a, 8.5, 28.8, "altarC", { rot: Math.PI / 2, solid: .7 }); for (const y of [38.5, 40.5, 42.5]) for (const x of [7.3, 10.1]) K(a, x, y, "pew", { rot: -Math.PI / 2, solid: .6 });
+  // phòng ăn: bàn tiệc dài
+  for (const x of [41.5, 46, 50.5]) a.sprites.push({ x, y: 19.5, mesh: "table", solid: .95 }); K(a, 46.4, 19.6, "cloche", { base: .76, act: "plate", reach: 1.9 });
+  for (const x of [40.5, 42.5, 45, 47, 49.5, 51.5]) for (const [y, r] of [[18.2, Math.PI / 2], [20.8, -Math.PI / 2]]) a.sprites.push({ x, y, t: T.chair, rot: r, solid: .3 });
+  K(a, 46, 15.2, "chandelier", { hang: 1 });
+  // sân trong: giếng cổ, cây chết, tượng vỡ, ghế đá
+  K(a, 27.5, 19.5, "sc_cwell", { solid: .9 }); K(a, 23.5, 16, "sc_ctree", { solid: .4 }); K(a, 32, 23.5, "sc_ctree", { solid: .4, seed: .7 });
+  [[23, 24.5], [32.5, 14.5]].forEach(([x, y], i) => K(a, x, y, "sc_cstatue", { solid: .45, rot: i ? Math.PI : 0 }));
+  [[25, 13.2, 0], [30, 13.2, 0], [25, 25.8, Math.PI], [30, 25.8, Math.PI]].forEach(([x, y, r]) => K(a, x, y, "sc_cbench", { rot: r, solid: .35 }));
+  // nhà bếp & hầm rượu
+  K(a, 45, 26.4, "sc_chearth", { solid: .6 }); K(a, 45, 30, "sc_ctableK", { solid: .7 }); [[41, 28], [49.5, 33], [42, 41], [48, 41], [42.5, 38.5], [47.5, 38.5]].forEach(([x, y], i) => K(a, x, y, i < 2 ? "sc_cpot" : "sc_cbarrel", { solid: .4 }));
+  [[15, 27], [24, 26], [10, 3], [36, 27], [5, 43]].forEach(([x, y]) => { if (a.grid[Math.floor(y)]?.[Math.floor(x)] === ".") K(a, x, y, "bones"); });
   const b = makeFloor("c2", "Tháp Canh", 12, 12, T.ceilBeam, T.stoneW, T.flag, .04);
   room(b, 2, 2, 9, 9, [T.stoneW, T.stoneWB], T.flag, 3.2, T.ceilWood); b.labels = [["Đỉnh tháp", 6, 4]]; put(b, [[5, 1], [6, 1]], "r"); put(b, [[10, 5], [1, 6]], "v"); torchAt(b, 10, 8); torchAt(b, 1, 3);
   K(b, 6, 6, "bell", { act: "bell", reach: 2, wide: .5, solid: .7 }); K(b, 3, 8.5, "bones"); K(b, 8.5, 3, "bones");
@@ -2094,12 +2209,12 @@ function buildCastle() {
   [[4, 4.5], [4, 8.5], [4, 13], [21.5, 4.5], [21.5, 8.5], [21.5, 13]].forEach(([x, y]) => K(c, x, y, "coffin", { rot: 0, solid: .5 }));
   K(c, 12.5, 12.6, "coffinBig", { act: "coffin", rot: -Math.PI / 2, reach: 2.2, wide: .6, solid: .8 }); for (let i = 0; i < 5; i++) candle(c, 10.5 + i, 14.6);
   [[9, 5], [16, 5], [9, 10], [16, 10]].forEach(([x, y]) => K(c, x, y, "chains", { hang: 1 })); K(c, 12, 4, "bones"); K(c, 17, 13, "bones");
-  [[a, [[8, 8], [33, 4], [5, 28], [36, 20], [24, 27]]], [b, [[8, 8]]], [c, [[3, 3], [22, 15]]]].forEach(([f, l]) => l.slice(0, Math.max(2, D.bat - 3)).forEach(([x, y]) => f.sprites.push({ x, y, t: T.battery, sh: .18, kind: "battery" })));
-  castleLayout(a);
+  [[a, [[13, 7], [33, 8], [8.7, 41], [50, 22], [45, 41]]], [b, [[8, 8]]], [c, [[3, 3], [22, 15]]]].forEach(([f, l]) => l.slice(0, Math.max(2, D.bat - 3)).forEach(([x, y]) => f.sprites.push({ x, y, t: T.battery, sh: .18, kind: "battery" })));
   for (const f of [a, b, c]) { f.floorT = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const rm = f.room[y * f.w + x], fl = rm ? rm.floor : f.defFloor; f.floorT[y * f.w + x] = Array.isArray(fl) ? fl[0] : fl; } }
 }
-const LORE_C = () => `<b>Biên niên sử dòng họ Lê Văn</b><br>Năm 1847, Nữ Bá Tước Lê Thị Huyền bị phát hiện uống máu gia nhân. Bà bị đóng cọc bạc và chôn dưới hầm mộ, sau cánh cửa đá mang <b>gia huy ba mảnh</b>.<br><br>
-Mảnh thứ nhất treo trên khiên ở <b>kho vũ khí</b>. Mảnh thứ hai giấu trong bệ thờ <b>nhà nguyện</b> — chỉ lộ ra khi thắp nến theo thứ tự: <b>${S.order.map(c => ({ R: "ĐỎ", B: "LAM", G: "LỤC" })[c]).join(" → ")}</b>. Mảnh thứ ba nằm trong quả chuông trên <b>tháp canh</b>.<br><br>
+
+const LORE_C = () => `<b>Biên niên sử dòng họ Lê Văn</b><br>Năm 1847, Nữ Bá Tước Lê Thị Huyền bị phát hiện uống máu gia nhân. Bà bị đóng cọc bạc và chôn dưới hầm mộ, sau cánh cửa đá mang <b>huy hiệu ba mảnh</b>.<br><br>
+Mảnh thứ nhất treo trên khiên ở <b>kho vũ khí</b> — tấm khiên trên bức tường phía đông, ánh vàng lấp lánh. Mảnh thứ hai giấu trong bệ thờ <b>nhà nguyện</b> — chỉ lộ ra khi thắp nến theo thứ tự: <b>${S.order.map(c => ({ R: "ĐỎ", B: "LAM", G: "LỤC" })[c]).join(" → ")}</b>. Mảnh thứ ba nằm trong quả chuông trên <b>tháp canh</b>.<br><br>
 Bà không có mắt, nhưng nghe được cả tiếng tim đập. <i>Đừng chạy trong lâu đài.</i>`;
 
 function updateCountess(dt) {
@@ -2117,12 +2232,12 @@ function updateCountess(dt) {
 }
 const CASTLE = {
   NAMES: { L: "Cửa tháp canh", j: "Cầu thang lên tháp", r: "Cầu thang xuống đại sảnh", y: "Cầu thang xuống hầm mộ", x: "Cầu thang lên đại sảnh", s: "Cửa đá huy hiệu", k: "Cổng thành", B: "Kệ sách",
-    h: "Tấm khiên", g: "Lá cờ dòng họ", v: "Cửa sổ kính màu", P: "Chân dung Nữ Bá Tước", W: "Rèm nhung (trốn)", i: "Ngọn đuốc" },
+    h: "Tấm khiên (huy hiệu)", g: "Lá cờ dòng họ", v: "Cửa sổ kính màu", P: "Chân dung Nữ Bá Tước", W: "Rèm nhung (trốn)", i: "Ngọn đuốc" },
   ACTIONS: {
     j: () => travel("c2", 6, 2.6, Math.PI / 2), r: () => travel("c1", ...FLOORS.c1.remap(16, 2.6), Math.PI / 2), y: () => travel("c3", 13, 2.6, Math.PI / 2), x: () => travel("c1", ...FLOORS.c1.remap(23.5, 2.6), Math.PI / 2),
     L(c) { if (!has("bronzekey")) return say("Cửa lên tháp canh khóa bằng ổ khóa đồng."); F.grid[c.y][c.x] = "."; removeItem("bronzekey"); S.towerOpen = 1; refreshWalls(); noise(.5, 400, .4); say("Cánh cửa đồng rít lên khi mở. Gió lạnh thổi xuống từ đỉnh tháp."); },
     B() { if (S.gotBronze) return say("Những cuốn sách da người... bạn không muốn biết chúng viết gì."); S.gotBronze = 1; addItem("bronzekey", "Chìa khóa đồng"); progress(); say("Sau dãy sách mục, bạn tìm thấy một chiếc chìa khóa đồng. Thẻ treo khắc: THÁP."); },
-    h() { if (S.p1) return say("Chỉ còn lại tấm khiên trống trơn."); S.p1 = 1; S.crest++; addCrest(); progress(); makeNoise(player.x, player.y, 10); noise(.4, 900, .4); say("Bạn gỡ mảnh huy hiệu khỏi tấm khiên. Tiếng kim loại vang khắp hành lang..."); },
+    h() { if (S.p1) return say("Chỉ còn lại tấm khiên trống trơn."); S.p1 = 1; for (const f of Object.values(FLOORS)) if (f.lights) f.lights = f.lights.filter(l => !l.crestL); S.crest++; addCrest(); progress(); makeNoise(player.x, player.y, 10); noise(.4, 900, .4); say("Bạn gỡ mảnh huy hiệu khỏi tấm khiên. Tiếng kim loại vang khắp hành lang..."); },
     s(c) { if (S.crest < 3) return say(`Cửa đá có 3 hốc tròn, đôi mắt đá đỏ ngầu nhìn bạn. (Đã có ${S.crest}/3 mảnh huy hiệu)`); F.grid[c.y][c.x] = "y"; S.sealOpen = 1; removeItem("crest"); refreshWalls(); noise(1.5, 120, .8, .5); flicker(1.5); say("Ba mảnh huy hiệu khớp vào cửa đá. Cánh cửa trượt xuống, để lộ cầu thang dẫn vào hầm mộ..."); },
     k() { if (S.gateOpen) return winCastle(); say("Song sắt cổng thành hạ xuống chặn lối. Xích kéo cổng nằm sâu dưới lòng đất..."); },
     g() { say("Lá cờ đỏ thêu huy hiệu dòng họ Lê Văn: một giọt máu giữa hình thoi vàng."); }, v() { say("Ánh trăng xuyên qua kính màu vẽ một khuôn mặt phụ nữ... đôi mắt kính màu như đang chuyển động."); },
@@ -2153,7 +2268,7 @@ const CASTLE = {
   SPRITE_NAMES: { lore: "Biên niên sử", plate: "Nắp chuông bạc", chest: "Rương sắt", cand: "Chân nến kính màu", bell: "Chuông đồng", coffin: "Quan tài Nữ Bá Tước" },
   GOALS: [
     [() => S.lore, "Đọc cuốn biên niên sử trên bàn trong thư viện (phía tây bắc).", "Tìm hiểu lịch sử lâu đài."],
-    [() => S.crest >= 3 || S.sealOpen, () => `Thu thập 3 mảnh huy hiệu (${S.crest}/3): khiên ở kho vũ khí · nến nhà nguyện theo thứ tự ${S.order.map(c => ({ R: "Đỏ", B: "Lam", G: "Lục" })[c]).join("→")} · chuông trên tháp (chìa khóa đồng ở thư viện).`, () => `Thu thập 3 mảnh huy hiệu (${S.crest}/3).`],
+    [() => S.crest >= 3 || S.sealOpen, () => `Thu thập 3 mảnh huy hiệu (${S.crest}/3): khiên ánh vàng trên tường đông kho vũ khí · nến nhà nguyện theo thứ tự ${S.order.map(c => ({ R: "Đỏ", B: "Lam", G: "Lục" })[c]).join("→")} · chuông trên tháp (chìa khóa đồng ở thư viện).`, () => `Thu thập 3 mảnh huy hiệu (${S.crest}/3).`],
     [() => has("stake") || S.dead, "Tìm chìa khóa rương dưới nắp chuông bạc ở phòng ăn, rồi mở rương ở kho vũ khí.", "Tìm vũ khí để kết liễu Nữ Bá Tước."],
     [() => S.sealOpen, "Đặt 3 mảnh huy hiệu vào cửa đá ở phòng ngai vàng.", "Mở cửa đá huy hiệu."],
     [() => S.dead, "Xuống hầm mộ, đóng cọc bạc vào quan tài lớn.", "Kết liễu Nữ Bá Tước."],
@@ -2166,6 +2281,7 @@ const CASTLE = {
 function addCrest() { removeItem("crest"); addItem("crest", `Mảnh huy hiệu ×${S.crest}`); }
 function addItemOnce(k, n, r) { if (!has(k)) addItem(k, n, r); }
 function winCastle() { endWin("THOÁT KHỎI LÂU ĐÀI", "Bạn bước qua cổng thành. Phía sau, ngọn đuốc cuối cùng trong lâu đài phụt tắt.<br><br><i>Trên cổ bạn... có hai vết châm nhỏ mà bạn không nhớ đã có từ lúc nào.</i>"); }
+
 </script>
 <script>
 // ===== js/15-map-nghia-trang.js =====
@@ -2201,10 +2317,15 @@ const DECOY_NAMES = ["Phạm Văn Tư|1931 – 1979", "Lê Thị Hoa|1940 – 19
 function buildCemetery() {
   fseed = 909; const f = makeFloor("g1", "Nghĩa Trang", 49, 48, T.ceilBeam, T.mausW, T.grass, .025);
   Object.assign(f, { outdoor: 1, edge: "fence", roofs: [], path: new Set(), sky: T.sky2, fogC: FOG_CEM, fogD: .0075, moonC: [.07, .085, .08] });
-  for (let y = 2; y <= 45; y++) for (let x = 2; x <= f.w - 3; x++) { const R = 7, cx = x + .5, cy = y + .5, qx = Math.max(0, 2 + R - cx, cx - (f.w - 2 - R)), qy = Math.max(0, 2 + R - cy, cy - (46 - R)); if (Math.hypot(qx, qy) <= R) f.grid[y][x] = "."; }
-  for (let y = 3; y <= 45; y++) for (const x of [23, 24]) f.path.add(y * f.w + x); for (let x = 3; x <= f.w - 4; x++) for (const y of [23, 24]) f.path.add(y * f.w + x);
-  for (let y = 25; y <= 33; y++) for (const x of [38, 39]) f.path.add(y * f.w + x); for (let x = 25; x <= 38; x++) f.path.add(30 * f.w + x);
-  for (let y = 13; y <= 22; y++) for (const x of [37, 38]) f.path.add(y * f.w + x);
+  // ---- bố cục mới (bản 79): đường mòn uốn lượn thay cho ngã tư thẳng tắp; viền nghĩa trang lồi lõm tự nhiên;
+  //      quảng trường tròn có 3 thiên thần ở giữa; ao tù có rào sắt phía tây; dãy lăng mộ gia tộc phía đông ----
+  for (let y = 2; y <= 45; y++) for (let x = 2; x <= f.w - 3; x++) { const dx = x + .5 - 24.5, dy = y + .5 - 24, th = Math.atan2(dy, dx), R = 21.5 + 2.2 * Math.sin(3 * th + .6) + 1.4 * Math.sin(5 * th + 2.1);
+    if (Math.hypot(dx * .97, dy) <= R || (x >= 29 && x <= 44 && y >= 2 && y <= 15) || (x >= 35 && x <= 43 && y >= 33 && y <= 41) || (x >= 21 && x <= 26 && y >= 40)) f.grid[y][x] = "."; }
+  const bez = (P, n) => { const out = []; for (let i = 0; i <= n; i++) { const u = i / n, m = 1 - u; out.push([m * m * m * P[0][0] + 3 * m * m * u * P[1][0] + 3 * m * u * u * P[2][0] + u * u * u * P[3][0], m * m * m * P[0][1] + 3 * m * m * u * P[1][1] + 3 * m * u * u * P[2][1] + u * u * u * P[3][1]]); } return out; };
+  const CURVES = [[[24, 46], [18, 40], [30, 33], [24, 28.5]], [[24, 19.5], [26, 15.5], [33, 18.5], [37.5, 14.6]], [[19.5, 24], [15, 22], [14, 18], [11.5, 15]], [[28.5, 24], [33, 25], [36, 30], [39.5, 34]]];
+  f.curvePts = []; for (const C of CURVES) { const pts = bez(C, 40); f.curvePts.push(pts); for (const [px, py] of pts) for (let y = Math.floor(py - 1.2); y <= py + 1.2; y++) for (let x = Math.floor(px - 1.2); x <= px + 1.2; x++) if (Math.hypot(x + .5 - px, y + .5 - py) < 1.05 && f.grid[y]?.[x] === ".") f.path.add(y * f.w + x); }
+  for (let a = 0; a < 64; a++) { const th = a / 64 * Math.PI * 2, px = 24 + Math.cos(th) * 4.5, py = 24 + Math.sin(th) * 4.5; const x = Math.floor(px), y = Math.floor(py); if (f.grid[y]?.[x] === ".") f.path.add(y * f.w + x); }   // vòng tròn quanh quảng trường
+  for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (Math.hypot((x + .5 - 9.5) / 4.6, (y + .5 - 31.5) / 3.2) <= 1 && f.grid[y][x] === ".") { f.grid[y][x] = "#"; f.pond = f.pond || new Set(); f.pond.add(y * f.w + x); }   // ao tù có rào sắt
   f.grid[46][23] = f.grid[46][24] = "k";
   // Nhà người gác mộ
   for (let y = 34; y <= 40; y++) for (let x = 36; x <= 42; x++) { const wall = y === 34 || y === 40 || x === 36 || x === 42; f.grid[y][x] = wall ? "c" : "."; if (!wall) f.room[y * f.w + x] = { wall: T.logWall, floor: T.wood, roof: 1 }; }
@@ -2216,20 +2337,26 @@ function buildCemetery() {
   for (const [x, y] of [[30, 6], [30, 9], [30, 12], [43, 6], [43, 9], [43, 12]]) f.grid[y][x] = "v";
   for (const [x, y] of [[33, 6], [33, 10], [40, 6], [40, 10]]) f.grid[y][x] = "I"; f.decor = churchDecor; f.colMat = T.mausW;
   f.labels = [["Liễu", 11, 9], ["Nhà gác mộ", 39, 43], ["Nhà thờ", 36.5, 1.5], ["Cổng", 24, 45], ["Thiên thần", 24, 19]];
-  f.floorT = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const k = y * f.w + x, hh = (x * 73856093 ^ y * 19349663) >>> 0, rm = f.room[k]; f.floorT[k] = rm ? rm.floor : f.path.has(k) ? T.dirt : f.grid[y][x] === "#" ? T.leaves : (hh % 9 < 6 ? T.grass : hh % 9 < 8 ? T.leaves : T.dirtB); }
+  f.floorT = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const k = y * f.w + x, hh = (x * 73856093 ^ y * 19349663) >>> 0, rm = f.room[k]; f.floorT[k] = rm ? rm.floor : f.pond?.has(k) ? (T.cemWater || T.dirt) : f.path.has(k) ? T.dirt : f.grid[y][x] === "#" ? T.leaves : (hh % 9 < 6 ? T.grass : hh % 9 < 8 ? T.leaves : T.dirtB); }
   const K = (x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o });
   // Cây liễu & 3 ngôi mộ
   K(11, 10.5, "willow", { solid: .45 }); S.cemOrder = [0, 1, 2].sort(() => Math.random() - .5);
   [[9, 13.6], [11.2, 14.1], [13.4, 13.6]].forEach(([x, y], i) => K(x, y, "grave", { act: "grave", idx: i, name: CEM_NAMES[S.cemOrder[i]], rot: -Math.PI / 2, reach: 1.9, wide: .5, solid: .35 }));
   // Các hàng mộ
   let n = 0; const dec = [...DECOY_NAMES].sort(() => Math.random() - .5);
-  for (const y of [6, 9, 18, 28, 31, 37, 41]) for (let x = 4.5; x < f.w - 4; x += 2.6) {
-    const cx = Math.floor(x), cy = Math.floor(y); if (f.grid[cy][cx] !== "." || f.path.has(cy * f.w + cx) || f.room[cy * f.w + cx] || (x > 6 && x < 16 && y < 16) || (x > 31 && y > 32 && y < 42) || (x > 28 && y < 16)) continue;
-    const hh = (cx * 31 + cy * 17) % 7, read = n++ % 4 === 0 && dec.length;
-    K(x, y, hh < 4 ? "tomb" : "cross", { rot: -Math.PI / 2, solid: .3, seed: hh, ...(read ? { act: "tomb", name: dec.pop(), reach: 1.7 } : {}) });
-  }
+  const okT = (x, y, gap = 1.45) => { const cx = Math.floor(x), cy = Math.floor(y); return f.grid[cy]?.[cx] === "." && !f.path.has(cy * f.w + cx) && !f.room[cy * f.w + cx] && !(x > 6 && x < 16 && y < 17) && !(x > 33 && y > 31 && y < 43) && !(x > 28 && y < 16)
+    && Math.hypot(x - 24, y - 24) > 6.4 && !f.sprites.some(q => q.solid && Math.hypot(q.x - x, q.y - y) < gap); };
+  const tomb = (x, y, rot, lean = 0) => { const cx = Math.floor(x), cy = Math.floor(y), hh = (cx * 31 + cy * 17) % 7, read = n++ % 4 === 0 && dec.length; K(x, y, hh < 4 ? "tomb" : "cross", { rot: rot + lean, solid: .3, seed: hh, ...(read ? { act: "tomb", name: dec.pop(), reach: 1.7 } : {}) });
+    if (frnd() < .22) K(x + Math.cos(rot) * .55, y + Math.sin(rot) * .55, "sc_gincense", { noSolidify: 1 }); };
+  for (const pts of f.curvePts) for (let i = 2; i < pts.length - 1; i += 3) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i + 1], tx = x1 - x0, ty = y1 - y0, L = Math.hypot(tx, ty) || 1, nx = -ty / L, ny = tx / L;
+    for (const sd of [-1, 1]) for (const off of [2.3, 4.6]) { const x = pts[i][0] + nx * sd * off, y = pts[i][1] + ny * sd * off; if (okT(x, y)) tomb(x, y, Math.atan2(-ny * sd, -nx * sd), (frnd() - .5) * .25); } }
+  for (let i = 0; i < 70; i++) { const x = 4 + frnd() * (f.w - 8), y = 4 + frnd() * 40; if (okT(x, y, 1.7)) tomb(x, y, frnd() * 6.28, (frnd() - .5) * .5); }   // mộ cổ rải rác, xiêu vẹo
+  for (const [x, y] of [[30.5, 26.8], [33.2, 29.8], [35.4, 23.2]]) K(x, y, "sc_gmaus", { rot: Math.atan2(24 - y, 24 - x), solid: .95 });   // lăng mộ gia tộc
+  for (const [x, y, r] of [[16, 37, .3], [31, 38, -.4], [7, 22, 1.4], [40, 21, 1.6]]) K(x, y, "sc_gwall", { rot: r, solid: 0, noCol: 1 });
+  for (let a = 0; a < 26; a++) { const th = a / 26 * Math.PI * 2, x = 9.5 + Math.cos(th) * 5.6, y = 31.5 + Math.sin(th) * 4.1; if (f.grid[Math.floor(y)]?.[Math.floor(x)] === "." && frnd() < .7) K(x, y, "sc_greed", { seed: frnd() }); }
+  f.labels.push(["Ao tù", 9.5, 31.5], ["Lăng mộ gia tộc", 33, 27], ["Quảng trường thiên thần", 24, 24]);
   [[20.5, 20.5], [27.5, 27.5], [20.5, 27.5]].forEach(([x, y]) => K(x, y, "angel", { rot: Math.PI / 4, solid: .4 }));
-  [[21.6, 42], [25.4, 42], [21.6, 33], [25.4, 33], [21.6, 14], [25.4, 14], [36.4, 22]].forEach(([x, y]) => { K(x, y, "slantern", { solid: .25 }); f.lights.push({ x, y, h: .55, i: .55, r: .9, g: 1, b: .6, f: .9 }); });
+  [[22.6, 43], [26.2, 36], [21.5, 29.5], [27, 17.2], [33, 17.6], [15.6, 20], [33.5, 26.3], [38, 31]].forEach(([x, y]) => { K(x, y, "slantern", { solid: .25 }); f.lights.push({ x, y, h: .55, i: .55, r: .9, g: 1, b: .6, f: .9 }); });
   for (let i = 0; i < 14; i++) { const x = 4 + frnd() * (f.w - 8), y = 4 + frnd() * 40; if (f.grid[Math.floor(y)][Math.floor(x)] === "." && !f.room[Math.floor(y) * f.w + Math.floor(x)] && !f.path.has(Math.floor(y) * f.w + Math.floor(x)) && !f.sprites.some(s => Math.hypot(s.x - x, s.y - y) < 1.8)) K(x, y, "dead", { solid: .3, seed: 7 + i }); }
   // Trong nhà gác mộ
   f.sprites.push({ x: 39.5, y: 37.7, mesh: "table", solid: .95 }); K(39.2, 37.6, "book", { base: .76, act: "clog", reach: 1.9 }); K(40.3, 37.8, "lantern", { base: .76 }); f.lights.push({ x: 40.3, y: 37.8, h: 1, i: .8, r: 1, g: .7, b: .35 });
@@ -2293,6 +2420,13 @@ function winCem() { endWin("THOÁT KHỎI NGHĨA TRANG", "Bạn lao qua cổng n
 //  Kẻ thù: GÃ ĐỒ TỂ — đi tuần, nhìn thấy là lao tới; tiếng máy móc kéo hắn lại. Trốn vào tủ đồ.
 // =====================================================================
 function buildFactoryTextures() {
+  const gaugeF = hi => tex((g, w, h) => { R(g, 0, 0, w, h, "#2a2c2e"); E(g, 64, 64, 58, 58, "#c9ccc8"); E(g, 64, 64, 52, 52, "#f4f2ea"); g.lineWidth = 7;
+    const arc = (a0, a1, c) => { g.strokeStyle = c; g.beginPath(); g.arc(64, 64, 44, a0, a1); g.stroke(); }; arc(Math.PI * .75, Math.PI * 1.45, "#2a9a3a"); arc(Math.PI * 1.45, Math.PI * 1.95, "#e0b020"); arc(Math.PI * 1.95, Math.PI * 2.25, "#c02020");
+    g.fillStyle = "#222"; g.font = "bold 13px 'Times New Roman', serif"; g.textAlign = "center"; g.fillText("bar", 64, 96); const an = hi ? Math.PI * 1.2 : Math.PI * .85; g.strokeStyle = "#b00"; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(an) * 40, 64 + Math.sin(an) * 40); g.stroke(); E(g, 64, 64, 6, 6, "#222"); });
+  T.fGaugeHi = gaugeF(1); T.fGaugeLo = gaugeF(0);
+  for (let i = 1; i <= 4; i++) T["fTag" + i] = tex((g, w, h) => { R(g, 0, 0, w, h, "#e8c020"); g.fillStyle = "#111"; g.font = "bold 70px 'Times New Roman', serif"; g.textAlign = "center"; g.fillText("V" + i, 64, 90); });
+  T.fName = tex((g, w, h) => { R(g, 0, 0, w, h, "#2a1a0c"); R(g, 6, 30, 116, 68, "#c9a640"); g.fillStyle = "#1a1008"; g.font = "bold 24px 'Times New Roman', serif"; g.textAlign = "center"; g.fillText("QUẢN ĐỐC", 64, 74); });
+  T.fScreen = tex((g, w, h) => { R(g, 0, 0, w, h, "#0c1a2a"); for (let i = 0; i < 9; i++) R(g, 10, 14 + i * 11, 40 + Math.random() * 60, 4, "rgba(120,200,255,.55)"); R(g, 0, 0, w, 8, "#1a3a5a"); });
   T.indTile = tex((g, w, h) => { tiles(g, w, h, "#4a5a4c", "#232a24", 16); grime(g, w, h, 1800, .4); R(g, 0, 64, w, 4, "#2a1a10"); stain(g, 40, 100, 24, "rgba(70,0,0,.6)"); });
   T.locker = tex((g, w, h) => { R(g, 0, 0, w, h, "#3a4038"); for (const x of [14, 64]) { R(g, x, 4, 50, 124, "#4a5a5e"); R(g, x, 4, 50, 1.5, "#6a7a7e"); for (let y = 14; y < 40; y += 5) R(g, x + 10, y, 30, 2, "#1a2224"); R(g, x + 40, 64, 4, 12, "#888"); R(g, x + 1, 4, 1, 124, "#22282a"); } grime(g, w, h, 1200, .4); stain(g, 40, 90, 14, "rgba(60,0,0,.6)"); });
   T.offDoor = tex((g, w, h) => { R(g, 0, 0, w, h, "#3a3a36"); R(g, 12, 0, 104, 128, "#1a1a18"); R(g, 18, 4, 92, 124, "#5a5e58"); R(g, 30, 16, 50, 34, "#20282a"); plaque(g, 54, 10, "QUẢN ĐỐC"); R(g, 84, 58, 22, 32, "#1a1a1a"); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) R(g, 87 + c * 6, 70 + r * 6, 4, 4, "#3a3a3a"); grime(g, w, h, 900, .35); }, g => R(g, 86, 60, 15, 7, "rgba(255,60,40,.6)"));
@@ -2314,36 +2448,63 @@ function buildFactoryTextures() {
   T.hazard = tex((g, w, h) => { R(g, 0, 0, w, h, "#c8a020"); for (let x = -128; x < 128; x += 24) { g.fillStyle = "#151515"; g.beginPath(); g.moveTo(x, 128); g.lineTo(x + 12, 128); g.lineTo(x + 140, 0); g.lineTo(x + 128, 0); g.fill(); } grime(g, w, h, 1200, .4); });
   T.genMat = tex((g, w, h) => { R(g, 0, 0, w, h, "#5a6a2a"); R(g, 10, 10, 108, 60, "#3a4a1a"); for (let y = 16; y < 64; y += 6) R(g, 16, y, 96, 3, "#2a3a10"); R(g, 20, 80, 40, 30, "#222"); E(g, 90, 95, 12, 12, "#1a1a1a"); g.fillStyle = "#e8e0c0"; g.font = "bold 9px Arial"; g.textAlign = "center"; g.fillText("50 kVA", 40, 98); grime(g, w, h, 1500, .4); });
 }
+// ---- Bố cục nhà máy MỚI (bản 79) ----
+//  Xưởng sản xuất khổng lồ ở giữa (lưới cột thép, dàn kèo, giếng trời) · phòng quản đốc là "hộp kính" nhô ra phía bắc xưởng
+//  Hành lang kỹ thuật chạy dọc phía bắc rồi gấp khúc xuống xưởng · phòng bơm & máy phát ở góc đông bắc
+//  Kho kệ hàng dạng mê cung · kho hàng lớn xếp container thành dãy · bến xếp hàng phía nam (nơi bạn bắt đầu) · phòng nhuộm với các bồn màu
+function factoryDecorV2(v, f) {
+  const H = 5;
+  for (let y = 19; y <= 39; y += 3) { box(v, 14, H - .35, y - .08, 46, H - .2, y + .08, T.steelB); box(v, 14, H - 1.3, y - .06, 46, H - 1.2, y + .06, T.steelB);
+    for (let x = 15; x < 45; x += 2) { const B = XL(XW, x + 1, H - .75, y, 0, (x % 4 ? 1 : -1) * .78); pbox(v, B, x + .5, H - 1.2, y - .04, x + 1.5, H - 1.15, y + .04, T.steelB); } }
+  for (const x of [18, 30, 40]) for (let y = 20; y < 38; y += 6) quad(v, [[x, H - .01, y, 0, 0], [x + 3, H - .01, y, 1, 0], [x + 3, H - .01, y + 2, 1, 1], [x, H - .01, y + 2, 0, 1]], [0, -1, 0], LAYER.get(T.skylight));
+  box(v, 14, 3.2, 21, 46, 3.3, 22, T.steelB); box(v, 14, 3.3, 21, 46, 3.6, 21.06, T.steelB); box(v, 14, 3.3, 21.94, 46, 3.6, 22, T.steelB);   // sàn thao tác treo (catwalk) chạy ngang xưởng
+  for (const x of [16, 30, 44]) box(v, x - .05, 3.3, 21, x + .05, H - .35, 21.1, T.steelB);
+  box(v, 14, 4.2, 30.4, 46, 4.35, 30.6, T.hazard || T.steelB); box(v, 29.5, 3.6, 30.2, 31.5, 4.2, 30.8, T.hazard || T.steelB);   // cầu trục
+  box(v, 13.95, 0, 16, 14.05, 1.8, 16.1, T.steelB);
+}
 function buildFactory() {
-  const a = makeFloor("x1", "Xưởng Dệt Hồng Phát", 56, 30, T.ceilInd, [T.concP, T.concB], T.concF, .03);
-  room(a, 2, 2, 10, 9, T.indTile, T.kitF, 1.75); room(a, 12, 2, 19, 9, [T.blue, T.blueB], T.carpetB, 1.85); room(a, 21, 2, 28, 9, T.concP, T.concF, 2.4); room(a, 30, 2, 37, 9, T.concP, T.concF, 2.8);
-  room(a, 2, 11, 37, 12, [T.concP, T.concB], T.concF, 1.7); room(a, 2, 14, 26, 28, [T.conc, T.concB], [T.concF, T.concFB], 5, T.ceilInd); room(a, 28, 14, 37, 21, T.conc, T.concF, 3.4); room(a, 28, 23, 37, 28, [T.conc, T.concB], [T.concF, T.concFB], 2.4);
-  put(a, [[9, 19], [15, 19], [21, 19], [9, 24], [15, 24], [21, 24]], "I"); a.colStyle = "steel"; a.colMat = T.steelB; a.decor = factoryDecor;
-  [[1, 16], [1, 18], [1, 23], [1, 25], [1, 27], [38, 16], [38, 19]].forEach(([x, y]) => windowAt(a, x, y)); [[9.5, 16.5], [21.5, 16.5], [9.5, 22.5], [21.5, 22.5]].forEach(([x, y]) => a.lights.push({ x, y, h: 4.5, i: .5, r: .45, g: .55, b: .8, f: .08 }));
-  a.labels = [["Thay đồ", 6, 5.5], ["Quản đốc", 15.5, 5.5], ["Phòng bơm", 24.5, 5.5], ["Máy phát", 33.5, 5.5], ["Hành lang", 19.5, 11.6], ["Xưởng sản xuất", 14, 21.5], ["Kho", 32.5, 17.5], ["Thang hàng", 32.5, 25.5]];
-  room(a, 41, 13, 54, 28, [T.conc, T.concB], [T.concF, T.concFB], 4.2, T.ceilInd); for (const x of [38, 39, 40]) { a.grid[18][x] = "."; a.room[18 * a.w + x] = { wall: T.conc, floor: T.concF, h: 2.2 }; }
-  put(a, [[45, 17], [50, 17], [45, 24], [50, 24]], "I");
-  for (let i = 0; i < 12; i++) a.sprites.push({ x: 42.6 + (i % 4) * 3.4, y: 14.6 + Math.floor(i / 4) * 5.6, mesh: "crate", solid: .5 });
-  [[53, 27.2], [52.1, 27.2], [53, 26.3]].forEach(([x, y]) => a.sprites.push({ x, y, k: "barrel", solid: .35 }));
-  [[47.5, 20], [47.5, 21.6]].forEach(([x, y]) => a.sprites.push({ x, y, k: "meat", hang: 1 }));
-  [[55, 15], [55, 21], [55, 26]].forEach(([x, y]) => windowAt(a, x, y)); a.lights.push({ x: 47.5, y: 21, h: 3.6, i: .45, r: .5, g: .6, b: .85, f: .1 });
-  a.labels.push(["Kho hàng", 47.5, 19]);
-  open(a, [[6, 10], [24, 10], [8, 13], [18, 13], [32, 13], [32, 22]]);
-  put(a, [[15, 10]], "X"); put(a, [[33, 10]], "L"); put(a, [[38, 25], [38, 26]], "q");
-  put(a, [[3, 1], [4, 1], [5, 1], [7, 1], [8, 1], [1, 4], [1, 7]], "W"); put(a, [[6, 1]], "7"); put(a, [[1, 20]], "8"); put(a, [[16, 1]], "D"); put(a, [[18, 1]], "P"); put(a, [[21, 1]], "9");
+  const a = makeFloor("x1", "Xưởng Dệt Hồng Phát", 70, 46, T.ceilInd, [T.concP, T.concB], T.concF, .03);
+  const CORR = (x0, y0, x1, y1) => room(a, x0, y0, x1, y1, [T.concP, T.concB], T.concF, 1.7);
+  room(a, 14, 18, 45, 39, [T.conc, T.concB], [T.concF, T.concFB], 5, T.ceilInd);                                      // xưởng sản xuất
+  put(a, [[19, 24], [26, 24], [33, 24], [40, 24], [19, 30], [40, 30], [19, 35], [26, 35], [33, 35], [40, 35]], "I"); a.colStyle = "steel"; a.colMat = T.steelB; a.decor = factoryDecorV2;
+  room(a, 24, 8, 32, 15, [T.blue, T.blueB], T.carpetB, 1.85); room(a, 28, 17, 28, 17, [T.concP, T.concB], T.concF, 1.8);  // phòng quản đốc (hộp kính) + bậc cửa
+  room(a, 2, 2, 11, 8, T.indTile, T.kitF, 1.75);                                                                           // phòng thay đồ
+  CORR(12, 5, 47, 5); CORR(20, 6, 20, 11); CORR(16, 11, 19, 11); CORR(16, 12, 16, 17); CORR(6, 9, 6, 25);                 // hành lang kỹ thuật gấp khúc
+  room(a, 48, 2, 58, 10, T.concP, T.concF, 2.4);                                                                           // phòng bơm
+  room(a, 60, 2, 67, 10, T.concP, T.concF, 2.8);                                                                           // phòng máy phát
+  room(a, 48, 12, 58, 23, T.conc, T.concF, 3.0); room(a, 53, 11, 53, 11, T.concP, T.concF, 2.2); room(a, 46, 20, 47, 20, T.conc, T.concF, 2.4);   // kho kệ
+  room(a, 48, 26, 67, 42, [T.conc, T.concB], [T.concF, T.concFB], 4.2, T.ceilInd); room(a, 46, 32, 47, 33, T.conc, T.concF, 2.6); room(a, 52, 24, 53, 25, T.conc, T.concF, 2.4);   // kho hàng
+  room(a, 20, 41, 40, 44, [T.conc, T.concB], T.hazardF || T.concF, 2.6); open(a, [[26, 40], [27, 40], [28, 40], [29, 40], [30, 40], [31, 40], [32, 40], [33, 40], [34, 40]]);   // bến xếp hàng
+  for (let x = 26; x <= 34; x++) a.room[40 * a.w + x] = { wall: T.conc, floor: T.concF, h: 2.6 };
+  room(a, 2, 26, 12, 40, T.dyeW || [T.conc, T.concB], T.dyeF || T.concF, 2.6); room(a, 13, 32, 13, 33, T.conc, T.concF, 2.4);   // phòng nhuộm
+  put(a, [[28, 16]], "X"); put(a, [[59, 8]], "L"); put(a, [[68, 33], [68, 34]], "q");
+  put(a, [[3, 1], [4, 1], [5, 1], [7, 1], [8, 1], [1, 4], [1, 7]], "W"); put(a, [[6, 1]], "7"); put(a, [[13, 22]], "8"); put(a, [[30, 7]], "P"); put(a, [[59, 4]], "9");
+  [[13, 27], [13, 37], [46, 24], [46, 36], [1, 30], [1, 36], [22, 45], [38, 45], [69, 30], [69, 38], [49, 43], [62, 43], [33, 7], [25, 7]].forEach(([x, y]) => { if (a.grid[y]?.[x] === "#") windowAt(a, x, y); });
+  for (const [x, y] of [[20, 21], [30, 21], [40, 21], [20, 33], [30, 33], [40, 33]]) a.lights.push({ x, y, h: 4.5, i: .55, r: .45, g: .55, b: .8, f: .08 });
+  a.labels = [["Thay đồ", 6.5, 5], ["Quản đốc", 28.5, 11.5], ["Phòng bơm", 53, 6], ["Máy phát", 63.5, 6], ["Hành lang kỹ thuật", 30, 5.4], ["Xưởng sản xuất", 30, 28], ["Kho", 53, 17.5], ["Kho hàng", 57, 34],
+    ["Thang hàng", 65.5, 33.5], ["Bến xếp hàng", 30, 42.5], ["Phòng nhuộm", 7, 33]];
   const K = (x, y, k, o = {}) => a.sprites.push({ x, y, k, ...o });
-  [22.6, 24.4, 26.2, 28].forEach((x, i) => K(x, 2.35, "valve", { act: "valve", idx: i, rot: Math.PI / 2, reach: 1.6 }));
-  K(33.5, 5.5, "generator", { act: "gen", rot: Math.PI / 2, reach: 2.3, wide: .7, solid: 1.1 });
-  K(35.5, 19.5, "fuelcan", { act: "fuel", reach: 1.6 }); [[29.5, 15.5], [33, 15.5], [36.5, 15.5]].forEach(([x, y]) => K(x, y, "rack", { rot: Math.PI / 2, solid: .5 }));
-  a.sprites.push({ x: 30, y: 19.5, mesh: "crate", solid: .5 }, { x: 34, y: 26.5, mesh: "crate", solid: .5 });
-  for (const y of [17, 21.5, 26]) for (const x of [6, 12, 18]) K(x, y, "loom", { rot: 0, solid: .9 });
-  K(23.5, 20, "conveyor", { rot: 0, solid: .6 }); [[9, 15.5], [15, 15.5], [21, 15.5], [9, 24], [15, 24], [21, 24.2]].forEach(([x, y]) => K(x, y, "meat", { hang: 1 }));
-  [[4, 27], [24.5, 27], [36, 27.5]].forEach(([x, y]) => K(x, y, "barrel", { solid: .35 }));
-  [[6, 6], [15.5, 6], [24.5, 6], [33.5, 7.5], [10, 11.5], [28, 11.5], [9, 20], [18, 20], [9, 26], [33, 17], [33, 26]].forEach(([x, y]) => {
+  K(28.5, 10, "fdesk", { act: "fdesk", rot: Math.PI / 2, reach: 1.9, wide: .65, solid: .5 }); K(25.4, 8.4, "fcab", { rot: Math.PI / 2, solid: .3 }); K(26.6, 8.4, "fcab", { rot: Math.PI / 2, solid: .3 });
+  K(31.4, 8.4, "fcab", { rot: Math.PI / 2, solid: .3 });
+  [50.6, 52.4, 54.2, 56].forEach((x, i) => K(x, 2.35, "valve", { act: "valve", idx: i, rot: Math.PI / 2, reach: 1.6 }));
+  K(64, 6, "generator", { act: "gen", rot: Math.PI / 2, reach: 2.3, wide: .7, solid: 1.1 });
+  K(56.6, 21.6, "fuelcan", { act: "fuel", reach: 1.6 }); for (const y of [14.5, 17.5, 20.5]) for (const x of [50, 54]) K(x, y, "rack", { rot: 0, solid: .5 });
+  for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 3; gy++) { const x = 51 + gx * 4.2, y = 28.5 + gy * 4.6; if (Math.random() < .85) { a.sprites.push({ x, y, mesh: "crate", solid: .5 }, { x: x + 1.05, y, mesh: "crate", solid: .5 }); if (Math.random() < .5) a.sprites.push({ x: x + .5, y: y + 1.05, mesh: "crate", solid: .5 }); } }
+  [[66.5, 41], [65.5, 41], [66.5, 40]].forEach(([x, y]) => K(x, y, "barrel", { solid: .35 }));
+  for (const y of [20.5, 27, 32.5, 37.5]) for (const x of [16.5, 23, 36.5, 43]) if (!(y === 20.5 && (x === 23 || x === 36.5))) K(x, y, "loom", { rot: 0, solid: .9 });
+  K(30, 27.5, "conveyor", { rot: Math.PI / 2, solid: .6 }); K(30, 33, "conveyor", { rot: Math.PI / 2, solid: .6 });
+  [[16.5, 23], [43, 23], [23, 30], [36.5, 30], [16.5, 38.5], [43, 38.5]].forEach(([x, y]) => K(x, y, "meat", { hang: 1 }));
+  [[15, 39], [44.5, 39], [21, 44], [39, 44], [60.5, 9.5]].forEach(([x, y]) => K(x, y, "barrel", { solid: .35 }));
+  for (const [x, y, c] of [[4.5, 29, 0], [9.5, 29, 1], [4.5, 34, 2], [9.5, 34, 3], [7, 38.5, 1]]) K(x, y, "sc_fvat", { solid: .85, seed: c });
+  [[6.5, 5], [28.5, 12], [53, 6], [63.5, 6], [30, 5.5], [16, 14], [6, 17], [53, 17.5], [57, 30], [57, 38], [30, 42.5], [7, 31], [7, 37], [24, 28], [36, 28]].forEach(([x, y]) => {
     lamp(a, x, y); a.lights.push({ x, y, h: 1.1, i: .55, r: 1, g: .05, b: .03, f: .6, cond: () => !S.power });
   });
-  [[9, 6], [29, 11.5], [4, 15], [25, 18], [36, 15], [30, 27]].slice(0, Math.max(3, D.bat - 2)).forEach(([x, y]) => a.sprites.push({ x, y, t: T.battery, sh: .18, kind: "battery" }));
-  factoryLayout(a);
+  [[9, 6], [40, 5.5], [3, 39], [44, 20], [57, 13], [62, 41]].slice(0, Math.max(3, D.bat - 2)).forEach(([x, y]) => a.sprites.push({ x, y, t: T.battery, sh: .18, kind: "battery" }));
+  const MAPF = [[[2, 2, 10, 9], [2, 2, 11, 8]], [[12, 2, 19, 9], [24, 8, 32, 15]], [[21, 2, 28, 9], [48, 2, 58, 10]], [[30, 2, 37, 9], [60, 2, 67, 10]], [[2, 11, 37, 12], [12, 5, 46, 5]],
+    [[2, 14, 26, 28], [14, 18, 45, 39]], [[28, 14, 37, 21], [48, 12, 58, 23]], [[28, 23, 37, 28], [58, 30, 67, 38]], [[41, 13, 54, 28], [48, 26, 67, 42]]];
+  a.remap = (x, y) => { if (Math.abs(x - 15.5) < .01 && Math.abs(y - 10.5) < .01) return [28.5, 16.5]; if (Math.abs(x - 9) < .01 && Math.abs(y - 28) < .01) return [30.5, 42.6];
+    for (const [o, n] of MAPF) if (x >= o[0] && x < o[2] + 1 && y >= o[1] && y < o[3] + 1) { const u = (x - o[0]) / (o[2] + 1 - o[0]), v = (y - o[1]) / (o[3] + 1 - o[1]); return [n[0] + u * (n[2] + 1 - n[0]), n[1] + v * (n[3] + 1 - n[1])]; }
+    return [x, y]; };
   a.floorT = []; for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { const k = y * a.w + x, rm = a.room[k], fl = rm ? rm.floor : a.defFloor; a.floorT[k] = Array.isArray(fl) ? (((x * 31 + y * 17) % 11 === 0) ? fl[1] : fl[0]) : fl; }
 }
 
@@ -2377,6 +2538,7 @@ const FACTORY = {
     9() { say(valvesOK() ? "Kim đồng hồ nằm trong vạch xanh: ÁP SUẤT ĐẠT." : "Kim đồng hồ nằm ngoài vạch: ÁP SUẤT SAI. Kiểm tra lại các van."); },
   },
   SPRITE_ACTS: {
+    fdesk() { ACTIONS.D(); },
     valve(s) { S.valves[s.idx] = !S.valves[s.idx]; refreshWalls(); noise(.6, 4000, .3, .5); makeNoise(player.x, player.y, 14); say(`Van V${s.idx + 1}: ${S.valves[s.idx] ? "MỞ" : "ĐÓNG"}. Tiếng hơi rít vang khắp xưởng...` + (valvesOK() ? " Đồng hồ áp suất báo ĐẠT!" : "")); },
     fuel(s) { s.taken = true; buildFloorMesh(F); addItem("fuel", "Can dầu"); progress(); say("Can dầu diesel còn gần đầy."); },
     gen() {
@@ -2387,7 +2549,7 @@ const FACTORY = {
       say("Máy phát nổ máy, đèn huỳnh quang chớp sáng khắp xưởng! Tiếng động vang dội... Hắn đang tới. Chạy tới thang máy hàng!");
     },
   },
-  SPRITE_NAMES: { valve: "Van áp suất", fuel: "Can dầu", gen: "Máy phát điện" },
+  SPRITE_NAMES: { fdesk: "Bàn làm việc của quản đốc", valve: "Van áp suất", fuel: "Can dầu", gen: "Máy phát điện" },
   GOALS: [
     [() => S.board, "Đọc bảng tin trong phòng thay đồ (phía tây bắc).", "Tìm manh mối trong phòng thay đồ."],
     [() => S.officeOpen, "Mã cửa phòng quản đốc = năm thành lập trên biển đồng ở xưởng sản xuất.", "Vào phòng quản đốc."],
@@ -2440,9 +2602,33 @@ function thing2(v, s) {
     case "shovel": pbox(v, X, -.015, .25, -.015, .015, 1.1, .015, T.wood); pbox(v, X, -.1, 0, -.02, .1, .28, .01, T.metal); break;
     case "mapboard": pbox(v, X, -.4, .8, -.03, .4, 1.25, .01, { all: T.darkwood, f: T.cloth }); break;
     case "altarStone": pbox(v, X, -.7, 0, -.35, .7, .85, .35, { all: T.mausW, f: T.shrineFront || T.redcloth }); candle3d(v, X, -.45, .85, .1); candle3d(v, X, .45, .85, .1); pbox(v, X, -.15, .85, -.25, .15, 1.25, -.2, { all: T.darkwood, f: T.portrait }); if (S.freed) pbox(v, X, -.1, .85, .05, .1, .87, .12, T.combMat); break;
-    case "valve": { const on = S.valves?.[s.idx]; pcyl(v, X, 0, 0, 0, WH, .06, .06, 8, T.metal); pcylX(v, XF(s.x, 0, s.y, c, sn), .9, .1, -.18, .18, .07, 8, T.metal, T.metal);
-      pcyl(v, XF(s.x, .9, s.y + 0, c, sn), 0, .28, 0, .03, .2, .2, 12, on ? T.glassG : T.glassR, on ? T.glassG : T.glassR); pbox(v, X, -.02, .9, .2, .02, .95, .3, T.metal);
-      pbox(v, X, -.08, 1.15, .02, .08, 1.25, .06, { all: T.metal, f: on ? T.glassG : T.glassR }); break; }
+    case "fdesk": {   // bàn quản đốc cỡ thật (mét): mặt bàn gỗ 1,6 m cao 0,76 m, hai hộc tủ, màn hình máy tính, bàn phím, điện thoại bàn, khay hồ sơ, đèn bàn, bảng tên QUẢN ĐỐC; ghế xoay phía sau
+      const dw = T.darkwood, wd = T.wood, mt = T.metal, bk = T.blackLeather || mt;
+      pbox(v, X, -.82, .73, -.42, .82, .77, .42, dw);                                                   // mặt bàn
+      for (const sx of [-1, 1]) { pbox(v, X, sx * .8 - (sx > 0 ? .42 : 0), 0, -.4, sx * .8 + (sx < 0 ? .42 : 0), .73, .4, dw);   // hai hộc tủ
+        for (const y of [.08, .3, .52]) { const x0 = sx < 0 ? -.76 : .42, x1 = sx < 0 ? -.42 : .76; pbox(v, X, x0, y, .4, x1, y + .17, .41, wd); pbox(v, X, (x0 + x1) / 2 - .05, y + .1, .41, (x0 + x1) / 2 + .05, y + .12, .44, mt); } }
+      pbox(v, X, -.38, .2, -.38, .38, .73, -.34, dw);                                                   // tấm che chân
+      pbox(v, X, -.08, .77, -.28, .08, .79, -.16, mt); pbox(v, X, -.025, .79, -.24, .025, .98, -.21, mt); pbox(v, X, -.32, .9, -.25, .32, 1.26, -.21, { all: bk, k: T.fScreen || T.glassG });   // màn hình
+      pbox(v, X, -.24, .77, -.02, .22, .79, .14, T.r_greyP || mt); pbox(v, X, .3, .77, .0, .38, .79, .1, T.r_greyP || mt);   // bàn phím + chuột
+      pbox(v, X, .48, .77, -.3, .74, .8, -.08, T.paperSheet || wd); pbox(v, X, .5, .8, -.29, .72, .83, -.1, T.paperSheet || wd); pbox(v, X, .47, .83, -.3, .75, .86, -.08, T.crateBox || wd);   // khay hồ sơ
+      pbox(v, X, -.75, .77, -.3, -.55, .83, -.12, bk); pbox(v, X, -.72, .83, -.26, -.58, .86, -.16, bk);   // điện thoại bàn
+      pcyl(v, X, -.62, .1, .77, .79, .07, .07, 8, mt); pcyl(v, X, -.62, .1, .79, 1.12, .012, .012, 5, mt); pbox(v, X, -.7, 1.08, .02, -.54, 1.16, .2, T.clGreen || mt);   // đèn bàn
+      pbox(v, X, -.25, .77, .3, .25, .9, .34, { all: dw, f: T.fName || wd });                            // bảng tên
+      pbox(v, X, -.25, .46, -.98, .25, .52, -.62, bk); pbox(v, X, -.25, .52, -1.0, .25, 1.12, -.94, bk); pcyl(v, X, 0, -.8, .06, .46, .03, .03, 6, mt);   // ghế xoay
+      for (let k = 0; k < 5; k++) { const an = k * 1.2566; pbox(v, X, Math.cos(an) * .26 - .02, 0, -.8 + Math.sin(an) * .26 - .02, Math.cos(an) * .26 + .02, .06, -.8 + Math.sin(an) * .26 + .02, mt); } break; }
+    case "fcab": pbox(v, X, -.25, 0, -.3, .25, 1.32, .3, T.metal); for (const y of [.05, .37, .69, 1.01]) { pbox(v, X, -.23, y, .3, .23, y + .28, .31, T.metal); pbox(v, X, -.07, y + .2, .31, .07, y + .23, .34, T.wood); pbox(v, X, -.06, y + .08, .31, .06, y + .14, .315, T.paperSheet || T.wood); } break;
+    case "valve": {   // cụm van áp suất như ngoài đời: ống chính chạy dọc tường ở độ cao 1 m, van cổng có tay quay ĐỨNG (đỏ = đóng, xanh = mở), đồng hồ áp suất mặt tròn phía trên, biển số V1–V4
+      const on = S.valves?.[s.idx], wc = on ? (T.clGreen || T.glassG) : (T.clRed || T.glassR), st = T.steelB || T.metal, Y = 1.0;
+      pcylX(v, X, Y, -.3, -1.95, 1.95, .1, 12, st, st);                                                      // ống chính dọc tường (nối liền các van)
+      for (const x of [-.32, .32]) pcylX(v, X, Y, -.3, x - .03, x + .03, .15, 12, T.metal, T.metal);         // mặt bích
+      pcyl(v, X, 0, -.3, 0, Y - .1, .045, .045, 8, st, st); pbox(v, X, -.12, 0, -.42, .12, .04, -.18, st);   // ống đứng + chân đế
+      pbox(v, X, -.16, Y - .16, -.42, .16, Y + .16, -.18, st);                                              // thân van
+      pbox(v, X, -.06, Y - .06, -.18, .06, Y + .06, .02, st); pbox(v, X, -.015, Y - .015, .02, .015, Y + .015, .12, T.metal);   // cổ van + trục ty
+      const R2 = .2, zW = .13; for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8 + (on ? .4 : 0), x = Math.cos(an) * R2, y = Y + Math.sin(an) * R2; pbox(v, X, x - .03, y - .03, zW - .02, x + .03, y + .03, zW + .02, wc); }   // vô lăng tay quay
+      for (let k = 0; k < 4; k++) { const an = k * Math.PI / 2 + (on ? .4 : 0); pbox(v, X, Math.min(0, Math.cos(an) * R2) - .012, Y + Math.min(0, Math.sin(an) * R2) - .012, zW - .01, Math.max(0, Math.cos(an) * R2) + .012, Y + Math.max(0, Math.sin(an) * R2) + .012, zW + .01, wc); }
+      pcyl(v, X, 0, -.3, Y + .1, Y + .5, .02, .02, 6, T.metal, T.metal);                                    // ống dẫn lên đồng hồ
+      pbox(v, X, -.15, Y + .48, -.36, .15, Y + .78, -.26, T.metal); pbox(v, X, -.13, Y + .5, -.26, .13, Y + .76, -.25, on ? T.fGaugeHi || T.glassG : T.fGaugeLo || T.glassR);   // đồng hồ áp suất
+      pbox(v, X, -.14, Y - .42, -.2, .14, Y - .26, -.19, { all: T.metal, f: T["fTag" + (s.idx + 1)] || T.metal }); break; }   // biển tên V1..V4
     case "generator": pbox(v, X, -.9, 0, -.55, .9, 1.05, .55, { all: T.genMat, t: T.metal }); pcyl(v, X, .6, -.2, 1.05, WH, .07, .07, 8, T.metal); pbox(v, X, -.95, 0, -.6, .95, .08, .6, T.hazard); if (S.power) pbox(v, X, -.5, .8, .55, -.4, .88, .57, T.glassG); break;
     case "rack": for (const y of [0, .45, .9, 1.25]) pbox(v, X, -.8, y, -.25, .8, y + .04, .25, T.metal); for (const x of [-.8, .76]) for (const z of [-.25, .21]) pbox(v, X, x, 0, z, x + .04, 1.3, z + .04, T.metal); pbox(v, X, -.6, .49, -.2, -.1, .8, .2, T.crateBox); pbox(v, X, .1, .04, -.18, .6, .35, .18, T.crateBox); break;
     case "loom": pbox(v, X, -1.1, 0, -.6, 1.1, .3, .6, T.hazard); pbox(v, X, -1, .3, -.5, 1, 1.1, .5, { all: T.machine, t: T.metal }); for (let i = 0; i < 4; i++) pcylX(v, X, 1.2, -.3 + i * .2, -1, 1, .05, 6, T.metal, T.metal); pbox(v, X, -.8, 1.1, -.3, .8, 1.12, .3, T.cloth); break;
@@ -2624,6 +2810,7 @@ const TIPS = ["Chạy gây tiếng động. Có những thứ nghe rõ hơn bạ
 //  18. KIẾN TRÚC: mỗi phòng có chiều cao riêng, cột, cửa sổ, kèo mái
 // =====================================================================
 const STRETCH = new Set(["v", "w"]);   // cửa sổ cao: kéo giãn texture theo chiều cao tường
+function isDoorChar(c) { return (PROP_DEPTH[c] ?? 1) <= .16 && /cửa|cổng|thang máy/i.test((typeof NAMES !== "undefined" && NAMES[c]) || ""); }
 function hOf(f, x, y) { const r = f.room[y * f.w + x]; return r?.h ?? f.doorH ?? WH; }
 function ceilAt(x, y) { return F.room[Math.floor(y) * F.w + Math.floor(x)]?.h ?? WH; }
 function wallFace(v, X, h0, h1, tex, stretch) {
@@ -2684,8 +2871,9 @@ function buildFloorMesh(f) {
       const isProp = c in PROP_DEPTH, faceTex = isProp ? roomWall : wallTexAt(c, x, y, nx, ny);
       if (c === "w" && winView(v, f, X, x, y, nx, ny, fh, roomWall)) {} else if (!(f.outdoor && c === "k")) wallFace(v, X, 0, fh, faceTex, STRETCH.has(c));
       if (c === "#" || c === "w") wallTrim(v, X, fh, f);
-      if (isProp && !done.has(key)) {
-        done.add(key); const d = buildProp(v, c, X, WT[c] || T.paper, f);
+      const dk = isProp && isDoorChar(c) ? key + "_" + fx + "_" + fz : key;   // cửa: dựng ở CẢ HAI phía, không chỉ một mặt
+      if (isProp && !done.has(dk)) {
+        done.add(dk); const d = buildProp(v, c, X, WT[c] || T.paper, f);
         const a = X.p(-.5, 0, 0), b = X.p(.5, 0, d); f.blocks.push([Math.min(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[0], b[0]), Math.max(a[2], b[2])]);
       }
     }
@@ -2821,7 +3009,7 @@ function loop(now) {
 function hud() {
   const g = goalText().replace(/^Mục tiêu: /, ""); $("jObj").textContent = g || "Không có ghi chép.";
   let hr = 1; for (const p of players()) if (!p.dead) hr = Math.min(hr, p.hp / D.hp);
-  $("vig").style.opacity = Math.min(1, (1 - hr) * 1.15 + hurt * .7); $("vig").classList.toggle("low", players().some(p => p.hp === 1 && !p.dead) && D.hp > 1);
+  $("vig").style.opacity = Math.min(players().some(p => p.hp === 1 && !p.dead) && D.hp > 1 ? .7 : 1, (1 - hr) * 1.15 + hurt * .7); $("vig").classList.toggle("low", players().some(p => p.hp === 1 && !p.dead) && D.hp > 1);
   statBox($("st1"), P1); if (COOP) MATES.forEach((m, i) => { const el = $("st" + (i + 2)); if (!el) return; statBox(el, m); const w = el.querySelector(".who"), tx = `Người ${m.slot + 1}` + (m.gone ? " · mất kết nối" : m.dead ? (m.rev > 0 ? ` · đang kéo dậy ${Math.min(100, Math.round(m.rev / 2.5 * 100))}%` : " · ĐÃ GỤC") : m.f && m.f !== F.id ? " · tầng khác" : ""); if (w._t !== tx) { w._t = tx; w.textContent = tx; } el.classList.toggle("dead", !!(m.dead || m.gone)); });
   for (const [p, id] of [[P1, "down1"]]) { const on = COOP && p?.dead; $(id).classList.toggle("hidden", !on); if (on) $(id).querySelector("small").textContent = p.rev > 0 ? `Đang được kéo dậy... ${Math.min(100, Math.round(p.rev / 2.5 * 100))}%` : "Đồng đội hãy tới đứng sát bên để kéo dậy"; }
   if (MAPID === "cemetery" && S.started) { const mm = Math.min(180, Math.floor(S.clockMin)); $("timer").textContent = `0${Math.floor(mm / 60)}:${pad2(mm % 60)}`; if (mm >= 180 && !S.paused) lose("3 giờ sáng. Mọi nấm mộ cùng mở toang... Bạn sẽ ở lại đây mãi mãi."); }
@@ -3815,7 +4003,7 @@ function relayout(f, W, H, blocks) {
 const shut = (f, list) => list.forEach(([x, y]) => f.grid[y][x] = "#");
 // Lâu đài: hành lang trục dọc ở giữa, phòng hai bên, đại sảnh nằm cuối trục (kiểu chữ T)
 function castleLayout(a) {
-  relayout(a, 42, 49, [   // (đã bỏ phòng tra tấn & khu mở rộng → lâu đài gọn hơn ~40%)
+  relayout(a, 50, 49, [   // (rộng 50 để kho vũ khí không bị cắt mất bức tường có khiên huy hiệu) (đã bỏ phòng tra tấn & khu mở rộng → lâu đài gọn hơn ~40%)
     { r: [12, 14, 27, 30], to: [20, 31] },   // đại sảnh
     { r: [1, 1, 12, 11], to: [15, 2] },      // thư viện
     { r: [12, 1, 19, 11], to: [7, 2] },      // cầu thang tháp
@@ -5150,8 +5338,8 @@ function annexOutdoor(f, rows, fill) {
 function extendMaps() {
   const pick = (f, i) => { const seen = new Map(); for (const r of f.room) if (r && !r.roof && (r.h ?? WH) > 1.5) seen.set(firstOf(r.floor), r); const arr = [...seen.values()]; const r = arr[(i * 7 + Math.floor(Math.random() * arr.length)) % arr.length]; return { ...r, h: Math.max(1.6, Math.min(2.6, (r.h ?? WH) + (Math.random() - .5) * .6)) }; };
   const lampL = (f, x, y) => lamp(f, x, y, true);
-  if (MAPID === "house") { for (const id of ["t1", "t2"]) annexIndoor(FLOORS[id], 18, i => pick(FLOORS[id], i), lampL); }
-  if (MAPID === "factory") annexIndoor(FLOORS.x1, 20, i => { const r = pick(FLOORS.x1, i); return i % 2 ? { ...r, h: 3.6 + Math.random(), ceil: T.ceilInd || r.ceil } : r; }, lampL);
+  // (bản 79: căn nhà đã có bố cục mới đầy đủ — không gắn thêm khu phụ to & trống)
+  if (MAPID === "factory" && 0) annexIndoor(FLOORS.x1, 20, i => { const r = pick(FLOORS.x1, i); return i % 2 ? { ...r, h: 3.6 + Math.random(), ceil: T.ceilInd || r.ceil } : r; }, lampL);
   if (MAPID === "castle" && 0) annexIndoor(FLOORS.c1, 18, i => pick(FLOORS.c1, i), (f, x, y, st) => { f.lights.push({ x, y, h: Math.min(1.2, (st.h ?? WH) - .3), i: .8, r: 1, g: .55, b: .22, f: .55 }); f.sprites.push({ x, y, k: "d_candelabra", rot: 0, solid: .2, deco: 1, seed: Math.random() }); });
   if (MAPID === "forest") annexOutdoor(FLOORS.f1, 26, (f, y0, cs) => {
     for (const [x, y] of cs) { f.sprites.push({ x: x + 2.2, y: y - 1.5, k: "stump", solid: .3, rot: Math.random() * 6 }); if (Math.random() < .7) spr(f, x - 1.5, y + 1, T.battery, .18, { kind: "battery" }); }
@@ -6188,7 +6376,7 @@ buildMenus(); buildModeUI(); horrorizeAll(); drawMenuFx(); applySet(); $("loadin
 
 const HOUSE = { NAMES, ACTIONS, SPRITE_ACTS, SPRITE_NAMES, GOALS, wallTex: WALL_TEX, update: updateGhosts, model: ghostModel, build: buildMap, tex: [],
   hard: "Mục tiêu: Khôi phục điện và tìm ra mật mã cửa chính.", intro: "Bạn tỉnh dậy ở sảnh chính. Cửa ra vào ngay sau lưng, nhưng bàn phím khóa điện đã tắt ngóm. Căn nhà im lặng... quá im lặng.",
-  start() { F = FLOORS.t1; F.arriveX = 19.5; F.arriveY = 26; } };
+  start() { F = FLOORS.t1; F.arriveX = 28.5; F.arriveY = 31; Object.assign(player, { x: 28.5, y: 31.5, a: -Math.PI / 2 }); } };
 function genericAmbient() {
   const r = Math.random();
   if (r < .4) whisperFx(MD.whispers); else if (r < .6) { noise(.5, 200, .7, .6); flicker(); say("Một tiếng động lớn vang lên ở đâu đó trong bóng tối."); } else if (r < .8) giggle(); else flicker(1.4);
@@ -6478,6 +6666,36 @@ function hTube(f, x, y, emerg = true) {
   f.sprites.push(s); f.lights.push({ x, y, h: rh - .35, i: rh > 2 ? 1.25 : .9, r: .82, g: .95, b: 1, power: true, f: rh > 2 ? .12 : .4, cond: () => tubeOn(s) });
   if (emerg) f.lights.push({ x, y, h: rh - .2, i: .42, r: 1, g: .05, b: .04, f: .6, cond: () => !S.power });
 }
+// ---- Bố cục mới (bản 79): tách khu phía bắc và khu phía nam bằng một VƯỜN TRONG lộ thiên (tầng 1) —
+//      tầng 2 nối hai khu bằng những CẦU KÍNH bắc ngang khoảng trống, nhìn xuống vườn ----
+const HSH = 8;
+function hospGarden(a, b) {
+  for (const f of [a, b]) {
+    const W = f.w, H0 = f.h, H = H0 + HSH, Y0 = 18, grid = [...Array(H)].map(() => Array(W).fill("#")), room = new Array(W * H).fill(null), over = {};
+    for (let y = 0; y < H0; y++) { const ny = y < Y0 ? y : y + HSH; for (let x = 0; x < W; x++) { grid[ny][x] = f.grid[y][x]; room[ny * W + x] = f.room[y * W + x]; if (f.over[y * W + x]) over[ny * W + x] = f.over[y * W + x]; } }
+    const sh = o => { if (o.y >= Y0 - .5) o.y += HSH; };
+    f.sprites.forEach(sh); f.lights.forEach(sh); f.labels = (f.labels || []).map(l => l[2] >= Y0 - .5 ? [l[0], l[1], l[2] + HSH, ...l.slice(3)] : l);
+    const doors = []; for (let x = 1; x < W - 1; x++) if (f.grid[17][x] === "." && f.grid[16][x] === "." ) doors.push(x);
+    Object.assign(f, { h: H, grid, room, over });
+    f.remap = (x, y) => [x, y >= Y0 - .5 ? y + HSH : y]; f.remapTravel = 1;
+    if (f === a) {   // vườn trong lộ thiên
+      for (let y = Y0; y < Y0 + HSH - 1; y++) for (let x = 2; x <= W - 3; x++) { grid[y][x] = "."; room[y * W + x] = { wall: [T.hWall, T.hWallB], floor: T.grass || T.hLino, h: 4.2, ceil: T.cSky || T.hCeil }; }
+      for (const x of doors) { grid[Y0 + HSH - 1][x] = "."; room[(Y0 + HSH - 1) * W + x] = { wall: [T.hWall, T.hWallB], floor: T.hLinoC, h: 1.45 }; for (let y = Y0; y < Y0 + HSH - 1; y++) over[y * W + x] = T.hTileF; }
+      for (let x = 4; x < W - 4; x += 5) if (!doors.some(d => Math.abs(d - x) < 2) && grid[Y0 + HSH - 1][x] === "#") grid[Y0 + HSH - 1][x] = "w";
+      const K = (x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o });
+      for (let x = 5; x < W - 4; x += 7) { const tx = x + (Math.random() - .5); if (!doors.some(d => Math.abs(d + .5 - tx) < 1.6)) K(tx, Y0 + 2 + Math.random() * 3, "sc_ctree", { solid: .4, seed: Math.random() }); }
+      for (let x = 8; x < W - 6; x += 9) if (!doors.some(d => Math.abs(d + .5 - x) < 1.5)) K(x, Y0 + 5.6, "sc_cbench", { rot: Math.PI, solid: .35 });
+      K(32, Y0 + 3.5, "sc_cstatue", { solid: .45 }); RP(f, 44.5, Y0 + 2, "r_wheelchair", 2.1); RP(f, 16.5, Y0 + 4.5, "r_gurney", .5);
+      for (let x = 6; x < W - 4; x += 10) f.lights.push({ x, y: Y0 + 3, h: 3.2, i: .7, r: .55, g: .68, b: 1, f: .2 });
+      f.labels.push(["Vườn bệnh viện", 31, Y0 + 3, 20]);
+    } else {         // cầu kính tầng 2
+      for (const x of doors) for (let y = Y0 - 1; y < Y0 + HSH; y++) { grid[y][x] = "."; room[y * W + x] = { wall: [T.hTileW, T.hTileWB], floor: T.hTileF, h: 1.5 };
+        for (const sx of [x - 1, x + 1]) if (grid[y][sx] === "#" && !doors.includes(sx) && y >= Y0 && y < Y0 + HSH - 1) grid[y][sx] = "w"; }
+      f.labels.push(["Cầu kính", doors[Math.floor(doors.length / 2)] || 31, Y0 + 3, 4]);
+    }
+  }
+}
+
 function hospFloorT(f) {
   f.floorT = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const k = y * f.w + x, rm = f.room[k], fl = f.over[k] || (rm ? rm.floor : f.defFloor); f.floorT[k] = Array.isArray(fl) ? (((x * 31 + y * 17) % 7 === 0) ? fl[1] : fl[0]) : fl; }
 }
@@ -6630,6 +6848,7 @@ function buildHospital() {
   // pin theo cấp độ, rải đều 3 tầng
   const all = []; for (const f of [a, b, c]) for (const p of f.bats) all.push([f, p]);
   all.sort(() => Math.random() - .5).slice(0, Math.max(2, D.bat - 1)).forEach(([f, [x, y]]) => spr(f, x + .5, y + .5, T.battery, .18, { kind: "battery" }));
+  hospGarden(a, b);
   [a, b, c].forEach(hospFloorT);
 }
 
@@ -6834,6 +7053,7 @@ function updateSurgeon(dt) {
   hospLive(dt);
   minGhostD = 99; CHASING = 0;
   for (const g of ghosts) {
+    if (g.floor !== F.id && !g.arrive) g.arrive = t + D.follow + 25 + Math.random() * 20;   // lâu hơn mới lần theo sang tầng khác
     if (followFloor(g)) continue;
     const dx = player.x - g.x, dy = player.y - g.y, d = Math.hypot(dx, dy); minGhostD = Math.min(minGhostD, d);
     g.stun = Math.max(0, (g.stun || 0) - dt); g.stunCd = Math.max(0, (g.stunCd || 0) - dt); g.lost = g.lost || 0;
@@ -6841,12 +7061,12 @@ function updateSurgeon(dt) {
     if (g.stun > 0) { g.face += dt * 6; continue; }
     const fr = (S.burned ? 1.3 : S.heart ? 1.2 : 1) * 1.1;   // map đặc biệt: nhanh hơn 10% ở mọi cấp
     const sees = !player.hidden && d < (flashOn() ? 14 : 8.5) && Math.abs(angTo(g.face, Math.atan2(dy, dx))) < .8 && lineClear(g.x, g.y, player.x, player.y);
-    const smell = S.heart && !S.burned && !player.hidden && d < 18 && Math.random() < dt * .5;   // ngửi thấy trái tim bạn đang mang
+    const smell = S.heart && !S.burned && !player.hidden && d < 10 && Math.random() < dt * .15;   // ngửi thấy trái tim bạn đang mang
     if (sees || (d < 1.6 && !player.hidden)) { if (g.state !== "chase") { noise(.8, 160, .8, .5); noise(.4, 2400, .3, 5, .1); say(S.heart ? "Hắn gào lên đòi lại trái tim! CHẠY!" : "Viện Trưởng đã thấy bạn! Tiếng cưa xương rít lên — CHẠY!"); } g.state = "chase"; g.lx = player.x; g.ly = player.y; g.lost = 0; }
     else if ((g.hunt > t || smell) && g.state !== "chase") { g.state = "search"; g.lx = smell ? player.x : g.hx; g.ly = smell ? player.y : g.hy; g.hunt = 0; g.lost = 0; }
     if (g.state === "chase") { CHASING = 1; if (!sees) { g.lost += dt; if (g.lost > (S.heart ? 6 : 4)) { g.state = "search"; g.lost = 0; } } moveWalk(g, g.lx, g.ly, D.chase * 1.1 * fr * g.mul, dt); }
-    else if (g.state === "search") { moveWalk(g, g.lx, g.ly, D.wander * 1.35 * fr, dt); g.lost += dt; if (g.lost > 8 || Math.hypot(g.lx - g.x, g.ly - g.y) < .4) { g.state = "patrol"; const w = randomFloor(0); g.tx = w.x; g.ty = w.y; } }
-    else { if (Math.hypot(g.tx - g.x, g.ty - g.y) < .4) { const w = randomFloor(0); g.tx = w.x; g.ty = w.y; } moveWalk(g, g.tx, g.ty, D.wander * .85 * fr, dt); }
+    else if (g.state === "search") { moveWalk(g, g.lx, g.ly, D.wander * 1.35 * fr, dt); g.lost += dt; if (g.lost > 6 || Math.hypot(g.lx - g.x, g.ly - g.y) < .4) { g.state = "patrol"; const w = randomFloor(14); g.tx = w.x; g.ty = w.y; } }
+    else { if (Math.hypot(g.tx - g.x, g.ty - g.y) < .4) { const w = randomFloor(12); g.tx = w.x; g.ty = w.y; } moveWalk(g, g.tx, g.ty, D.wander * .85 * fr, dt); }
     g.step = (g.step || 0) - dt; if (g.step <= 0 && d < 13) { g.step = g.state === "chase" ? .3 : .62; noise(.1, 110, Math.max(.04, .6 - d * .045), .7); if (g.state === "chase" && Math.random() < .5) noise(.25, 2600 + Math.random() * 900, Math.max(.03, .35 - d * .025), 6); }
     if (d < .6) touchPlayer(g, ["Lưỡi cưa xương xé toạc vai bạn... Thêm một lần nữa thôi.", "Bốn bàn tay lạnh ngắt ghì chặt lấy bạn rồi quật xuống sàn! Trốn vào tủ đồ, hoặc rọi đèn vào mắt hắn!"],
       "Bạn tỉnh dậy trên bàn mổ số 3. Đèn mổ bật sáng. Một giọng khàn đặc thì thầm: “Giờ thì hai chị em sẽ không bao giờ phải xa nhau nữa...”");
@@ -6861,7 +7081,7 @@ function babyCry(vol = .045) { if (!ac) return; const n = ac.currentTime; for (l
 function hospLive(dt) {
   if (!S.started || S.paused || !ac) return;
   if (!S.paT) S.paT = t + 40; if (t > S.paT) { S.paT = t + 55 + Math.random() * 60; paVoice(); }
-  const nursery = (F.id === "h2" && player.x < 14.5 && player.y < 17) || (F.id === "h1" && player.x > 31 && player.x < 46 && player.y > 21);
+  const nursery = (F.id === "h2" && player.x < 14.5 && player.y < 17) || (F.id === "h1" && player.x > 31 && player.x < 46 && player.y > 21 + HSH);
   S.cryT = (S.cryT || 6) - dt; if (S.cryT <= 0) { S.cryT = nursery ? 6 + Math.random() * 8 : 40 + Math.random() * 50; babyCry(nursery ? .05 : .015); }
   if (has("heart") && !S.burned) { S.hbT = (S.hbT || 0) - dt; if (S.hbT <= 0) { S.hbT = .78; tone(58, 0, .14, .22, "sine"); tone(50, .17, .16, .17, "sine"); } }
 }
@@ -6904,9 +7124,9 @@ const HOSPITAL = {
       if (!S.power) return say("Bàn phím của két thuốc độc tối om — két khóa điện.");
       openLock("KÉT THUỐC ĐỘC · A", 4, S.code, () => { S.pharm = 1; addItem("keycard", "Thẻ từ khu phẫu thuật"); progress(); noise(.3, 1800, .25); say("Cạch. Trong két: những lọ thuốc mê... và một chiếc thẻ từ dính máu ghi KHU PHẪU THUẬT — TẦNG 2."); }); },
     Q() { if (S.shutter) return; if (!S.power) return say("Cửa cuốn sắt khóa điện. Có vết móng tay cào dọc từ trên xuống dưới. Cần khôi phục điện.");
-      S.shutter = 1; for (const x of [26, 27]) FLOORS.h1.grid[21][x] = "."; refreshWalls(); progress(); noise(2.2, 300, .6, .8); makeNoise(player.x, player.y, 25); say("Cửa cuốn rít lên ken két rồi cuộn dần lên. Phía sau là cầu thang lên khu phẫu thuật."); },
+      S.shutter = 1; for (const x of [26, 27]) FLOORS.h1.grid[21 + HSH][x] = "."; refreshWalls(); progress(); noise(2.2, 300, .6, .8); makeNoise(player.x, player.y, 25); say("Cửa cuốn rít lên ken két rồi cuộn dần lên. Phía sau là cầu thang lên khu phẫu thuật."); },
     L() { if (S.surg) return; if (!S.power) return say("Đầu đọc thẻ tắt ngấm. Cửa khu phẫu thuật khóa chặt."); if (!has("keycard")) return say("Cửa khu phẫu thuật dùng thẻ từ. Đèn đỏ nhấp nháy. Thẻ có thể nằm trong két thuốc ở Nhà thuốc tầng 1.");
-      S.surg = 1; removeItem("keycard"); for (const x of [38, 39]) FLOORS.h2.grid[21][x] = "."; refreshWalls(); progress(); noise(.3, 1800, .3); say("Bíp! Đèn xanh. Hai cánh cửa bật mở. Mùi formalin và thịt sống ùa ra."); },
+      S.surg = 1; removeItem("keycard"); for (const x of [38, 39]) FLOORS.h2.grid[21 + HSH][x] = "."; refreshWalls(); progress(); noise(.3, 1800, .3); say("Bíp! Đèn xanh. Hai cánh cửa bật mở. Mùi formalin và thịt sống ùa ra."); },
     D() { if (S.file) return showNote(H_FILE_D()); S.file = 1; addItem("gatekey", "Chìa khóa cổng chính"); progress(); showNote(H_FILE_D()); addItemOnce("fileD", "Hồ sơ mật ca số 47", () => showNote(H_FILE_D())); },
     O() { if (S.burned) return say("Lửa trong lò vẫn cháy đỏ rực. Bạn nghe như có tiếng một bé gái đang hát rất khẽ.");
       if (!has("heart")) return say("Lò thiêu xác. Cửa lò nguội ngắt, đầy tro và những mảnh xương nhỏ. Có lẽ phải mang thứ gì đó xuống đây để thiêu.");
@@ -8373,7 +8593,8 @@ try { buildSettingsUI(); } catch (e) {}
 //  · Hù khi giải đố, nhện, chuột, tiếng động... vẫn giữ nguyên.
 // =====================================================================
 const GHOST_DELAY = 180;
-const ghostGrace = () => (S.playT || 0) < GHOST_DELAY;
+const ghostDelay = () => MAPID === "hospital" ? 420 : GHOST_DELAY;   // bệnh viện là map giải mã: cho 7 phút yên tĩnh để đọc & suy luận
+const ghostGrace = () => (S.playT || 0) < ghostDelay();
 wakeGhosts = (o => function (...a) {
   if (S.woke) return;
   if (ghostGrace()) { S.wakePend = 1; return; }       // chưa đủ 3 phút → để dành
@@ -8392,17 +8613,17 @@ gameStep = (o => function (dt) {
   if (!S.started || S.ending || S.paused) return;
   if (NET.ok && !NET.host) return;                     // chơi online: chủ phòng quyết định
   const pt = S.playT || 0;
-  if (!S.woke && !S.omen && pt >= GHOST_DELAY - 30) {  // điềm báo 30 giây trước
+  if (!S.woke && !S.omen && pt >= ghostDelay() - 30) {  // điềm báo 30 giây trước
     S.omen = 1; flicker(.8); noise(1.2, 90, .35, .5);
     say("...Có tiếng thở dài rất khẽ ở đâu đó trong bóng tối. Thứ gì đó sắp thức giấc. Hãy cẩn thận.");
   }
-  if (pt >= GHOST_DELAY && !S.ghostTimed) {
+  if (pt >= ghostDelay() && !S.ghostTimed) {
     S.ghostTimed = 1;
     if ((MAPID === "castle" && S.dead) || S.ending) return;          // đã diệt Nữ Bá Tước thì thôi
     if (!S.woke) wakeGhosts();
     let n = S.spawnPend || 0; S.spawnPend = 0;
     for (let i = 0; i < n; i++) setTimeout(() => { if (!S.ending) try { spawnMore(); } catch (e) {} }, 4000 + i * 6000);
-    if (MAPID !== "cemetery") for (const g of ghosts) if (g.floor === F.id && Math.hypot(g.x - player.x, g.y - player.y) < 9) { const p = randomFloor(12); g.x = p.x; g.y = p.y; }   // không hiện ngay sát mặt
+    if (MAPID !== "cemetery") for (const g of ghosts) if (g.floor === F.id && Math.hypot(g.x - player.x, g.y - player.y) < (MAPID === "hospital" ? 16 : 9)) { const p = randomFloor(MAPID === "hospital" ? 18 : 12); g.x = p.x; g.y = p.y; }   // không hiện ngay sát mặt
   }
 })(gameStep);
 </script>
@@ -8841,13 +9062,13 @@ gameStep = (o => function (dt) {
   if (Math.abs(want - DIR.ramp) > .005) { for (const g of ghosts) g.mul = (g.mul || 1) * (1 + want) / (1 + DIR.ramp); DIR.ramp = want; }
   if (!DIR.next) DIR.next = t + c.gap[0] * .6 + Math.random() * 20;
   if (t < DIR.next || player.dead || GR?.on) return;
-  const pool = Object.entries(c.w).filter(([k, w]) => w > 0 && k !== DIR.last).flatMap(([k, w]) => Array(w).fill(k));
+  const pool = Object.entries(c.w).filter(([k, w]) => w > 0 && k !== DIR.last && !(MAPID === "hospital" && (k === "know" || k === "ambush" || k === "rage"))).flatMap(([k, w]) => Array(w).fill(k));   // bệnh viện: không để ma bám sát người đang giải mã
   for (let tries = 0; tries < 4 && pool.length; tries++) {
     const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     if (DIR_EV[k]()) { DIR.last = k; break; }
   }
   const late = Math.min(1, Math.max(0, ((S.playT || 0) - 180) / 900));          // càng về sau càng dồn dập
-  DIR.next = t + (c.gap[0] + Math.random() * (c.gap[1] - c.gap[0])) * (1 - late * .35);
+  DIR.next = t + (c.gap[0] + Math.random() * (c.gap[1] - c.gap[0])) * (1 - late * .35) * (MAPID === "hospital" ? 1.7 : 1);
 })(gameStep);
 // Ma mới sinh ra cũng nhanh theo mức hiện tại
 spawnEnemy = (o => function (...a) { const n = ghosts.length, r = o.apply(this, a); for (let i = n; i < ghosts.length; i++) ghosts[i].mul = (ghosts[i].mul || 1) * (1 + DIR.ramp); return r; })(spawnEnemy);
@@ -9947,6 +10168,50 @@ function gunView(v) {
   gunModel(v, X, kt < .07 ? 1 - kt / .07 : 0); handModel(v, X);
 }
 swayMeshes = (o => function (v) { o(v); try { gunView(v); } catch (e) {} })(swayMeshes);
+
+// =====================================================================
+//  ĐÈN PIN CẦM TAY 3D — luôn cầm ở TAY PHẢI, và chỉ hiện sau khi đã NHẶT được đèn pin.
+//  · Đang cầm vũ khí (súng / gậy) thì tay phải cầm vũ khí; cất vũ khí (phím 3 / tay không) thì thấy tay cầm đèn.
+//  · Đèn bật: mặt kính phát sáng; đèn tắt: kính tối. Lắc theo bước chân như súng.
+// =====================================================================
+const FLH = { sw: -9, had: 0 };
+buildPeopleTextures = (o => function () {
+  o();
+  T.flBody = tex(g => { R(g, 0, 0, 128, 128, "#1e2024"); for (let y = 0; y < 128; y += 4) for (let x = (y / 4) % 2 * 2; x < 128; x += 4) R(g, x, y, 2, 2, "#34373d"); });   // thân nhôm đen có vân nhám
+  T.flHead = tex(g => { R(g, 0, 0, 128, 128, "#2a2d33"); for (let y = 0; y < 128; y++) R(g, 0, y, 128, 1, `rgba(255,255,255,${.03 + rnd() * .05})`); });
+  T.flLensOn = tex(g => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, "#ffffff"); r.addColorStop(.6, "#fff1c8"); r.addColorStop(1, "#d8c488"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }, g => { g.fillStyle = "#fff6dc"; g.fillRect(0, 0, 128, 128); });
+  T.flLensOff = tex(g => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, "#5a5d62"); r.addColorStop(1, "#24262a"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+})(buildPeopleTextures);
+function flModel(v, X, on) {
+  const B = T.flBody, H = T.flHead, A = T.gunAlu || H;
+  cylZ(v, X, 0, 0, -.11, .05, .0145, .0145, 14, B, A);                 // thân cầm
+  cylZ(v, X, 0, 0, .05, .085, .0145, .022, 14, H, H);                  // loe ra
+  cylZ(v, X, 0, 0, .085, .12, .022, .022, 16, H, H);                   // đầu đèn
+  cylZ(v, X, 0, 0, .12, .124, .019, .019, 16, on ? T.flLensOn : T.flLensOff, on ? T.flLensOn : T.flLensOff);   // mặt kính
+  cylZ(v, X, 0, 0, -.118, -.11, .012, .012, 10, T.dark || B, T.dark || B);   // nút bấm đuôi
+  pbox(v, X, -.004, .0135, -.03, .004, .018, -.005, T.dark || B);         // công tắc hông
+}
+function flHandModel(v, X) {
+  const sk = T.gunSkin;
+  for (let i = 0; i < 4; i++) { const z = -.085 + i * .024; for (let k = 0; k < 6; k++) { const a = -1.2 + k * .55, x = Math.cos(a) * .022, y = -Math.sin(a) * .022; psphere(v, X, x, y, z, .0105, 6, sk); } }   // 4 ngón quấn quanh thân đèn
+  cylZ(v, X, -.02, .008, -.06, .0, .0095, .008, 10, sk, sk); psphere(v, X, -.02, .008, .001, .0082, 6, sk);   // ngón cái đặt lên công tắc
+  pbox(v, X, .012, -.03, -.1, .034, .012, -.01, sk);                                                       // mu bàn tay
+  const Wr = XL(XL(X, .02, -.03, -.11, .95), .02, -.03, -.11, 0, -.35);
+  pcyl(v, Wr, .02, -.03, -.36, -.12, .03, .024, 12, sk, sk);
+  pcyl(v, Wr, .02, -.03, -.75, -.22, .05, .043, 14, T.gunSleeve, T.gunSleeve); pcyl(v, Wr, .02, -.03, -.24, -.21, .045, .045, 14, T.gunSleeve, T.gunSleeve);
+}
+function flView(v) {
+  if (!S.started || player !== P1 || P1.dead || P1.hidden || !P1.torch || (typeof CUT !== "undefined" && CUT.on) || S.ending || (typeof SCP !== "undefined" && SCP.open)) { FLH.had = 0; return; }
+  const cur = WPN.ui?.cur; if (cur === "gun" || cur === "club") { FLH.had = 0; return; }   // tay phải đang cầm vũ khí
+  if (!FLH.had) { FLH.had = 1; FLH.sw = t; }
+  const p = P1.pitch, a = P1.a, fw = [Math.cos(p) * Math.cos(a), Math.sin(p), Math.cos(p) * Math.sin(a)];
+  const eye = [P1.x, EYE + Math.sin(P1.bob) * .025 + eyeOff(P1) + (P1.climb || 0) + CAM4D.ey, P1.y];
+  const sw = t - FLH.sw, draw = sw < .35 ? 1 - sw / .35 : 0;
+  const bx = Math.sin(P1.bob * .5 + 1.2) * .006, by = -Math.abs(Math.cos(P1.bob * .5 + 1.2)) * .005 + Math.sin(t * 1.5 + 2) * .0012;
+  const X = camFrame(eye, fw, .6, .2 + bx, -.19 + by - draw * .14, .5, -.05, .03 - draw * .5, -.05);
+  flModel(v, X, P1.lightOn && P1.battery > 0); flHandModel(v, X);
+}
+swayMeshes = (o => function (v) { o(v); try { flView(v); } catch (e) {} })(swayMeshes);
 </script>
 <script>
 // ===== js/65-ung-dung.js =====
@@ -10616,20 +10881,40 @@ cutFrame = (o => function (dt) {
 // không vẽ súng trên tay trong lúc chiếu phim
 gunView = (o => function (v) { if (CUT.on) return; return o(v); })(gunView);
 
-// ---- Nhạc kết: hòa âm trưởng nhẹ nhàng, hộp nhạc ----
-function endMusic() {
-  if (!ac) return; const N = m => 440 * Math.pow(2, (m - 69) / 12);
-  const prog = [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]];            // Đô – Sol – La thứ – Fa
-  const mel = [76, 74, 72, 74, 76, 76, 76, null, 74, 74, 74, null, 76, 79, 79, null, 76, 74, 72, 74, 76, 76, 76, 76, 74, 74, 76, 74, 72, null, null, null];
-  const beat = .55; let tt = .3;
-  for (let bar = 0; bar < 16; bar++) {
-    const ch = prog[bar % 4];
-    tone(N(ch[0] - 12), tt, beat * 3.6, .035, "sine");
-    for (let i = 0; i < 4; i++) tone(N(ch[i % 3] + (i === 3 ? 12 : 0)), tt + i * beat, beat * 1.6, .022, "triangle");
-    for (let i = 0; i < 2; i++) { const m = mel[(bar * 2 + i) % mel.length]; if (m && bar >= 2) tone(N(m), tt + i * beat * 2, beat * 1.7, .03, "sine"); if (m && bar >= 2) tone(N(m + 12), tt + i * beat * 2, beat * .5, .008, "sine"); }
-    tt += beat * 4;
-  }
+// ---- Nhạc kết: không còn chút kinh dị nào — piano + hộp nhạc + dây đệm, buồn mà ấm (giọng La thứ ↔ Đô trưởng) ----
+//      Am – F – C – G / F – G – Em – Am: buồn vì những gì đã mất, ấm vì cuối cùng sự thật đã được nói ra.
+const ENDSONG = { on: false, out: null, timer: null };
+function endQuiet() {   // tắt hết mọi âm thanh rùng rợn của ván chơi
+  try { Music.stop(); Music.cfg = null; } catch (e) {}
+  try { if (WX.rg && ac) WX.rg.gain.setTargetAtTime(0, ac.currentTime, .8); } catch (e) {}
+  try { if (typeof scWindStop === "function") scWindStop(); } catch (e) {}
 }
+function endMusic() {
+  if (!ac || ENDSONG.on) return; endQuiet(); ENDSONG.on = true;
+  const A = ac, N = m => 440 * Math.pow(2, (m - 69) / 12);
+  const out = A.createGain(); out.gain.setValueAtTime(0, A.currentTime); out.gain.linearRampToValueAtTime(1, A.currentTime + 3); out.connect(BUS.music); ENDSONG.out = out;
+  const rv = A.createConvolver(), len = A.sampleRate * 3, ib = A.createBuffer(2, len, A.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ib.getChannelData(c); for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 3); }
+  rv.buffer = ib; const wet = A.createGain(); wet.gain.value = .45; wet.connect(rv); rv.connect(out); const dry = A.createGain(); dry.gain.value = .8; dry.connect(out);
+  const note = (m, at, dur, vol, type = "sine", att = .008) => { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = N(m);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + att); g.gain.exponentialRampToValueAtTime(.0001, at + dur); o.connect(g); g.connect(dry); g.connect(wet); o.start(at); o.stop(at + dur + .05); };
+  const piano = (m, at, dur, vol) => { note(m, at, dur, vol, "triangle"); note(m + 12, at, dur * .45, vol * .25, "sine"); };
+  const pad = (ch, at, dur) => { for (const m of ch) { const o = A.createOscillator(), f = A.createBiquadFilter(), g = A.createGain(); o.type = "sawtooth"; o.frequency.value = N(m); o.detune.value = (Math.random() - .5) * 10;
+    f.type = "lowpass"; f.frequency.value = 900; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.010, at + 1.2); g.gain.setValueAtTime(.010, at + dur - 1); g.gain.linearRampToValueAtTime(0, at + dur + .3);
+    o.connect(f); f.connect(g); g.connect(wet); g.connect(dry); o.start(at); o.stop(at + dur + .4); } };
+  const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [53, 57, 60], [55, 59, 62], [52, 55, 59], [57, 60, 64]];   // Am F C G F G Em Am
+  const MEL = [[76, 74, 72, 71], [72, null, 69, null], [67, 69, 72, 76], [74, null, null, null], [72, 74, 76, 77], [79, 77, 76, 74], [76, 72, 71, 67], [69, null, null, null]];
+  const beat = 60 / 68; let bar = 0, tt = A.currentTime + .4;
+  const play = () => { if (!ENDSONG.on) return;
+    while (tt < A.currentTime + 4) { const k = bar % 8, ch = CH[k], round = Math.floor(bar / 8);
+      pad(ch, tt, beat * 4); note(ch[0] - 12, tt, beat * 4, .05, "sine", .05);
+      for (let i = 0; i < 8; i++) piano(ch[[0, 1, 2, 1][i % 4]] + (i % 4 === 2 ? 12 : 0), tt + i * beat / 2, beat * 1.6, .028);   // rải hợp âm nhẹ như piano
+      if (bar >= 2) MEL[k].forEach((m, i) => { if (m) { piano(m, tt + i * beat, beat * 2.2, .05); if (round % 2) note(m + 12, tt + i * beat, beat * .9, .012, "sine"); } });   // giai điệu; vòng sau thêm hộp nhạc
+      tt += beat * 4; bar++; }
+    ENDSONG.timer = setTimeout(play, 1500); };
+  play();
+}
+function endMusicStop() { ENDSONG.on = false; clearTimeout(ENDSONG.timer); try { if (ENDSONG.out) ENDSONG.out.gain.setTargetAtTime(0, ac.currentTime, .6); } catch (e) {} }
 
 // ---- Thay màn chữ "Hồi kết" bằng phim (kết thúc xấu ở Căn Nhà Số 13 vẫn giữ dạng chữ) ----
 playEnding = (o => function (showPanel) {
@@ -10745,7 +11030,7 @@ Object.assign(RMETA, { sc_desk: [1.2, .9], sc_tdesk: [1.3, .7], sc_board: [2.6, 
   sc_plaque: [1.6, .3], sc_sign: [1, .2], sc_tube: [1.2, .2], sc_tree: [1, 1], sc_flag: [2.2, 2.2], sc_lamp: [.4, .4], sc_post: [.4, .4], sc_comp: [1.4, .7], sc_mound: [1, 1], sc_landing: [1.6, .3],
   sc_chair: [.5, .5], sc_fan: [.45, .45], sc_bleach: [5.6, 1.8], sc_bike: [.55, 1.15], sc_mirror: [3, .06], sc_squat: [1.6, 1.3], sc_mat: [1.9, 1], sc_dbrack: [1.8, .6], sc_door: [1, .1],
   sc_bin: [.75, .38], sc_plant: [.5, .5], sc_ext: [.3, .25], sc_poster: [1.7, .05], sc_slogan: [3.2, .05], sc_cfan: [1, 1], sc_cab: [1, .45], sc_stoneT: [2.3, 2.3],
-  sc_fbed: [2, 1], sc_row: [.5, 2], sc_bag: [.5, .5], sc_ball: [1.2, .7], sc_plates: [.6, .6], sc_cable: [1.8, .9], sc_kbrack: [1.6, .4] });
+  sc_fbed: [2, 1], sc_shed: [34, 16], sc_cycle: [.12, 1.7], sc_labB: [2.5, .9], sc_stool: [.4, .4], sc_hood: [1.6, .7], sc_ptable: [2, .05], sc_glass: [1.1, .4], sc_paper: [.65, .45], sc_printer: [.7, .6], sc_spk: [.45, .25], sc_mic: [.3, .3], sc_row: [.5, 2], sc_bag: [.5, .5], sc_ball: [1.2, .7], sc_plates: [.6, .6], sc_cable: [1.8, .9], sc_kbrack: [1.6, .4] });
 const SC_SOLID_NONE = new Set(["sc_board", "sc_box", "sc_keys", "sc_score", "sc_breaker", "sc_tube", "sc_sign", "sc_landing"]);
 function schoolModel(v, s) {
   const r = s.rot || 0, f0 = facing(r), X = XF(s.x, s.base || 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m);
@@ -10769,7 +11054,7 @@ function schoolModel(v, s) {
     case "sc_goal": { for (const x of [-1.5, 1.5]) B(x - .04, 0, -.04, x + .04, 2, .04, wh); B(-1.54, 1.96, -.04, 1.54, 2.04, .04, wh); B(-1.5, 0, -1, 1.5, 2, -.98, T.r_net || T.rope || wh); for (const x of [-1.5, 1.5]) B(x - .01, 0, -1, x + .01, 2, 0, T.rope || wh); break; }
     case "sc_hoop": { C(0, -.8, 0, 3.2, .07, .07, 8, mt); B(-.9, 2.9, -.82, .9, 3.95, -.78, wh); B(-.3, 3.05, -.78, .3, 3.5, -.77, T.clRed || mt); pcyl(v, X, 0, -.5, 3.05, 3.07, .23, .23, 14, T.clRed || mt, null); break; }
     case "sc_net": { for (const x of [-4.5, 4.5]) C(x, 0, 0, 2.5, .05, .05, 6, mt); B(-4.5, 1.6, -.01, 4.5, 2.43, .01, T.r_net || T.rope || wh); B(-4.5, 2.4, -.02, 4.5, 2.46, .02, wh); break; }
-    case "sc_score": { B(-1.5, 2.6, 0, 1.5, 3.8, .15, bl); B(-1.4, 2.7, .15, -.2, 3.7, .16, S.sc?.breakerOK ? T.scScreen : T.dark || bl); B(.2, 2.7, .15, 1.4, 3.7, .16, T.dark || bl); for (let i = 0; i < 6; i++) B(-1.2 + i * .45, 2.5 - i * .05, .1, -1.16 + i * .45, 2.6, .12, bl); break; }
+    case "sc_score": { B(-1.5, 4.0, 0, 1.5, 5.2, .15, bl); B(-1.4, 4.1, .15, -.2, 5.1, .16, S.sc?.breakerOK ? T.scScreen : T.dark || bl); B(.2, 4.1, .15, 1.4, 5.1, .16, T.dark || bl); for (let i = 0; i < 6; i++) B(-1.2 + i * .45, 3.9 - i * .05, .1, -1.16 + i * .45, 4.0, .12, bl); break; }
     case "sc_trophy": { B(-1, 0, -.25, 1, 1.9, .25, wd); B(-.95, .05, .25, .95, 1.85, .26, T.glass || T.scGlassD); for (const y of [.45, 1.05, 1.6]) { B(-.95, y - .05, -.22, .95, y - .02, .22, wd); for (const x of [-.55, 0, .55]) { C(x, 0, y, y + .1, .06, .03, 8, T.gold || mt); C(x, 0, y + .1, y + .28, .03, .09, 8, T.gold || mt); } } break; }
     case "sc_locker": { for (let i = 0; i < 6; i++) { const x = -1.2 + i * .4; B(x, 0, 0, x + .38, 1.85, .5, i === s.hl ? T.clRed || mt : T.r_lockerG || mt); B(x + .04, 1.6, .5, x + .34, 1.75, .51, T.paperSheet || wh); B(x + .3, .9, .5, x + .33, 1.05, .53, bl); } break; }
     case "sc_chair": { const ck = T.clBlack || bl; B(-.22, .42, -.22, .22, .48, .22, T.scCarpet || ck); B(-.22, .48, -.24, .22, 1.0, -.2, T.scCarpet || ck); C(0, 0, .08, .42, .03, .03, 6, mt);
@@ -10812,6 +11097,25 @@ function schoolModel(v, s) {
     case "sc_kbrack": { B(-.8, .3, 0, .8, .35, .4, mt); for (const x of [-.75, .75]) B(x - .03, 0, .02, x + .03, .35, .38, bl); for (let i = 0; i < 6; i++) { const x = -.62 + i * .25, rr = .08 + i * .01; S_(x, .35 + rr, .2, rr, bl, 7); B(x - .05, .35 + rr * 1.7, .185, x + .05, .35 + rr * 2.1, .215, bl); } break; }
     case "sc_fbed": { B(-1, 0, -.5, 1, .35, .5, T.r_greyP || T.stone || mt); B(-.92, .35, -.42, .92, .4, .42, T.dirt || wd); const cols = [T.clRed, T.clPink, T.gold, T.clWhite];
       for (let i = 0; i < 14; i++) { const x = -.8 + (i % 7) * .27, z = i < 7 ? -.2 : .2; S_(x, .5, z, .12, T.scLeaf || T.clGreen, 5); S_(x + .05, .6, z + .03, .06, cols[i % 4] || T.clRed, 5); } break; }
+    case "sc_labB": { const top = T.clBlack || bl; B(-1.2, 0, -.4, 1.2, .82, .4, T.scCabT || wd); B(-1.25, .82, -.45, 1.25, .88, .45, top); for (const x of [-.6, 0, .6]) B(x - .01, .05, .4, x + .01, .78, .41, bl);
+      B(-.2, .84, -.18, .2, .89, .18, mt); C(0, -.3, .88, 1.15, .015, .015, 5, mt); B(-.015, 1.12, -.3, .015, 1.15, -.15, mt);   // bồn rửa + vòi
+      for (const x of [-.9, .9]) { C(x, -.35, .88, .98, .02, .02, 5, T.gold || mt); } for (let i = 0; i < 5; i++) { C(-.85 + i * .07, .25, .9, 1.04, .012, .012, 5, T.glass || wh); } B(-.95, .88, .18, -.5, .9, .32, mt);
+      C(.7, .2, .88, 1.0, .07, .03, 8, T.glass || wh); C(.95, .15, .88, 1.05, .035, .035, 8, T.glass || wh); break; }
+    case "sc_stool": { C(0, 0, 0, .6, .03, .03, 5, mt); C(0, 0, .6, .65, .17, .17, 10, bl); for (let i = 0; i < 3; i++) { const a = i * 2.09; B(Math.cos(a) * .15 - .015, 0, Math.sin(a) * .15 - .015, Math.cos(a) * .15 + .015, .6, Math.sin(a) * .15 + .015, mt); } B(-.16, .25, -.01, .16, .27, .01, mt); break; }
+    case "sc_hood": { B(-.8, 0, 0, .8, .9, .7, T.scCabT || wd); B(-.8, .9, 0, .8, .95, .7, bl); B(-.8, .95, 0, -.75, 2.0, .7, wh); B(.75, .95, 0, .8, 2.0, .7, wh); B(-.8, 2.0, 0, .8, 2.4, .7, wh);
+      B(-.75, 1.35, .66, .75, 1.95, .68, T.glass || wh); B(-.75, 1.33, .66, .75, 1.36, .7, mt); C(0, .3, 2.4, 2.9, .12, .12, 8, mt); break; }
+    case "sc_ptable": { B(-1.0, 1.1, 0, 1.0, 2.1, .02, T.scPTable || T.paperSheet || wh); break; }
+    case "sc_glass": { B(-.55, 0, 0, .55, 1.9, .4, T.scCabT || wd); B(-.5, .9, .4, .5, 1.85, .41, T.glass || wh); for (const y of [.95, 1.4]) { B(-.5, y, .02, .5, y + .03, .38, wh); for (let i = 0; i < 6; i++) C(-.4 + i * .16, .2, y + .03, y + .2 + (i % 2) * .08, .04, .02, 6, T.glass || wh); } break; }
+    case "sc_paper": { for (let i = 0; i < 5; i++) B(-.3, i * .06, -.21, .3, i * .06 + .055, .21, i % 2 ? T.paperSheet || wh : wh); for (let i = 0; i < 3; i++) B(-.32 + i * .02, .3 + i * .3, -.22, .32, .3 + i * .3 + .28, .22, T.cardboard || wd); break; }
+    case "sc_printer": { B(-.35, .74, -.3, .35, .78, .3, wd); B(-.33, 0, -.28, .33, .74, .28, wd); B(-.28, .78, -.22, .28, 1.0, .22, T.r_greyP || wh); B(-.22, 1.0, -.1, .22, 1.02, .15, T.paperSheet || wh); B(.18, .95, .22, .26, .98, .23, T.clGreen || bl); break; }
+    case "sc_spk": { B(-.22, 2.0, 0, .22, 2.5, .25, bl); C(0, .26, 2.12, 2.12, .1, .1, 10, T.r_greyP || mt); C(0, .26, 2.38, 2.38, .05, .05, 8, T.r_greyP || mt); break; }
+    case "sc_mic": { C(0, 0, 0, .03, .14, .14, 10, bl); C(0, 0, .03, 1.45, .012, .012, 5, mt); B(-.01, 1.42, 0, .01, 1.45, .25, mt); S_(0, 1.47, .28, .035, bl, 6); break; }
+    case "sc_shed": { const rf = T.scTon || T.metal, H0 = 2.7, H1 = 3.1;
+      for (let x = -16; x <= 16.01; x += 4.47) for (const z of [-7.6, 7.6]) B(x - .06, 0, z - .06, x + .06, z < 0 ? H0 : H1, z + .06, T.clGreen || mt);
+      for (let i = 0; i < 8; i++) { const z0 = -7.9 + i * 1.98, z1 = z0 + 2.0, y0 = H0 + (H1 - H0) * (i / 8), y1 = H0 + (H1 - H0) * ((i + 1) / 8); B(-16.6, y0, z0, 16.6, y1 + .05, z1, rf); }
+      for (const z of [-7.6, 7.6]) B(-16.4, (z < 0 ? H0 : H1) - .14, z - .05, 16.4, z < 0 ? H0 : H1, z + .05, T.clGreen || mt);
+      B(-2.2, H0 - .75, -7.72, 2.2, H0 - .1, -7.68, T.scParkSign || T.paperSheet); break; }
+    case "sc_cycle": { const c = [T.clBlue, T.clRed, T.clGreen, T.clBlack][Math.floor((s.seed || 0) * 4)] || bl; for (const z of [-.5, .5]) { C(0, z, .34, .34, .34, .02, 14, bl); } B(-.02, .34, -.5, .02, .38, .5, c); B(-.02, .38, -.1, .02, .82, -.06, c); B(-.02, .55, .3, .02, .95, .34, c); B(-.06, .82, -.2, .06, .86, 0, bl); B(-.25, .95, .3, .25, .98, .34, mt); break; }
     case "sc_bench": { B(-.9, .4, -.18, .9, .5, .18, bl); for (const x of [-.8, .8]) B(x - .04, 0, -.15, x + .04, .4, .15, mt); C(-.6, -.45, .5, 1.3, .03, .03, 6, mt); C(.6, -.45, .5, 1.3, .03, .03, 6, mt); B(-.9, 1.15, -.47, .9, 1.19, -.43, mt); break; }
     case "sc_tread": { B(-.35, 0, -.9, .35, .22, .8, bl); B(-.3, .22, -.85, .3, .24, .75, T.scRubber); C(-.3, -.75, .2, 1.3, .03, .03, 6, mt); C(.3, -.75, .2, 1.3, .03, .03, 6, mt); B(-.35, 1.2, -.85, .35, 1.35, -.65, bl); break; }
     case "sc_shelf": { if (s.tall) { const wd2 = T.scCabT || wd; for (let k = 1; k < 3; k++) { const y0 = k * 2.05; B(-1.1, y0, -.25, 1.1, y0 + 2, .25, wd2); for (const y of [.05, .5, .95, 1.4, 1.85]) B(-1.08, y0 + y, -.24, 1.08, y0 + y + .04, .24, wd2);
@@ -10892,7 +11196,8 @@ function buildSchool() {
   scRect(s1, 1, 12, 10, 33, "a"); scRoom(s1, 2, 13, 9, 32, [T.scHallW, T.scHallW], T.scCourt, 2.6); for (const y of [20, 21, 22, 23]) { s1.grid[y][10] = "."; s1.room[y * s1.w + 10] = { wall: T.scHallW, floor: T.scCourt, h: 2.6, roof: 1, ceil: T.scCeil }; }
   put(s1, [[3, 12], [4, 12]], "j"); s1.roofs.push([1, 12, 11, 34, T.scRoof, T.scHallW, 2.7]);
   // bãi giữ xe (mái che, mở phía tây)
-  scRect(s1, 55, 11, 62, 28, "c"); scRoom(s1, 55, 12, 61, 27, T.scLowW, T.scYardB, 1.25); s1.roofs.push([55, 11, 63, 29, T.metal, T.scLowW, 1.3]);
+  // nhà xe học sinh: mái tôn trên cột thép, hai bên để trống — vạch sơn từng ô đỗ
+
   // phòng bảo vệ (giám sát camera)
   scRect(s1, 57, 31, 62, 35, "c"); scRoom(s1, 58, 32, 61, 34, T.scLowW, T.scTile, 1.35); s1.grid[33][57] = "."; s1.room[33 * s1.w + 57] = { wall: T.scLowW, floor: T.scTile, h: 1.35, roof: 1, ceil: T.scCeil };
   s1.roofs.push([57, 31, 63, 36, T.scRoof, T.scLowW, 1.45]);
@@ -10913,6 +11218,7 @@ function buildSchool() {
   RP(s1, 19.5, 4.2, "r_hBed", Math.PI / 2, { wall: 1 }); RP(s1, 22.0, 6.2, "r_medCab", Math.PI, { wall: 1 });
   RP(s1, 26, 5.6, "r_officeDesk", 0); RP(s1, 24.0, 4.6, "r_filing", 0, { wall: 1 });
   RP(s1, 37, 4.6, "sc_radio", Math.PI / 2, { act: "pz_radio", reach: 1.8, wide: .6 }); RP(s1, 39.0, 6.4, "r_shelfMetal", Math.PI, { wall: 1 });
+  RP(s1, 36.0, 4.01, "sc_spk", Math.PI / 2, { wall: 1, noCol: 1 }); RP(s1, 38.4, 4.01, "sc_spk", Math.PI / 2, { wall: 1, noCol: 1 }); RP(s1, 36.3, 5.1, "sc_mic", 0, { noCol: 1 }); RP(s1, 35.01, 7.2, "sc_poster", 0, { wall: 1, noCol: 1 });
   RP(s1, 43.2, 5.6, "r_officeDesk", 0, { act: "pz_office", reach: 1.8, wide: .6 }); RP(s1, 45.99, 4.6, "r_bookTall", Math.PI, { wall: 1 }); RP(s1, 41.0, 4.6, "r_filing", 0, { wall: 1 });
   for (let i = 0; i < 4; i++) s1.lights.push({ x: [20, 26, 37, 43][i], y: 5.5, h: 1.2, i: .45, r: 1, g: .9, b: .7, f: .6, cond: () => S.sc?.power !== 0 });
   s1.lights.push({ x: 31.5, y: 7, h: 1.2, i: .55, r: 1, g: .88, b: .65, f: .5 }, { x: 15, y: 7, h: 1.2, i: .35, r: .8, g: .9, b: 1, f: .5 }, { x: 48, y: 7, h: 1.2, i: .35, r: .8, g: .9, b: 1, f: .5 });
@@ -10926,7 +11232,11 @@ function buildSchool() {
   RP(s1, 5.5, 15, "sc_stage", Math.PI / 2, { act: "pz_stage", reach: 3.4, wide: 2 }); for (let y = 19; y <= 31; y += 1.6) RP(s1, 5.4, y, "sc_chairs", -Math.PI / 2);
   s1.lights.push({ x: 5.5, y: 15.5, h: 2.2, i: .6, r: 1, g: .75, b: .5, f: .3 }, { x: 5.5, y: 26, h: 2.2, i: .35, r: .8, g: .85, b: 1, f: .3 });
   // bãi giữ xe
-  for (let y = 13; y <= 26; y += 1.3) { RP(s1, 57.5, y, "sc_moto", 0, { seed: Math.random() }); if (y < 24) RP(s1, 60.2, y + .5, "sc_moto", 0, { seed: Math.random() }); }
+  s1.sprites.push({ k: "sc_shed", x: 58.5, y: 19.5, rot: 0, noCol: 1, deco: 1 });
+  for (let y = 12.4; y <= 26.8; y += .52) { if (Math.random() < .82) RP(s1, 56.4, y, "sc_moto", 0, { seed: Math.random() }); if (y < 22 && Math.random() < .82) RP(s1, 61.0, y, "sc_moto", Math.PI, { seed: Math.random() }); }
+  for (let y = 22.6; y <= 26.8; y += .42) RP(s1, 61.2, y, "sc_cycle", Math.PI, { seed: Math.random(), noCol: 1 });
+  for (let k = -16; k <= 16.01; k += 4.47) for (const x of [54.93, 62.07]) s1.sprites.push({ k: "r_col", x, y: 19.5 + k * M, solid: .12, deco: 1 });
+  for (const y of [14, 19.5, 25]) s1.lights.push({ x: 58.5, y, h: 1.25, i: .55, r: .95, g: .95, b: .85, f: .5 });
   s1.lights.push({ x: 58, y: 19.5, h: 1.1, i: .4, r: .7, g: .8, b: 1, f: .5 });
   // phòng bảo vệ
   RP(s1, 60.4, 32.0, "sc_cctv", Math.PI / 2, { wall: 1, act: "pz_cctv", reach: 1.9, wide: .7 }); RP(s1, 60.4, 33.0, "sc_chair", -Math.PI / 2);
@@ -10957,8 +11267,11 @@ function buildSchool() {
   // 9A3: bàn của Dương có bài toán của Bảo Anh
   const dd = l5.sprites.find(s => s.k === "sc_desk" && s.x > 30 && s.x < 32.5 && s.y > 6); if (dd) Object.assign(dd, { act: "pz_desk", paper: 1, reach: 1.7, wide: .5 });
   // phòng thí nghiệm & phòng in sao đề
-  RP(l5, 37, 5.6, "sc_ltable", 0); RP(l5, 39.0, 4.6, "r_jarShelf", Math.PI, { wall: 1 }); RP(l5, 35.0, 4.6, "r_shelfMetal", 0, { wall: 1 });
+  for (const y of [5.0, 6.6]) { RP(l5, 37.3, y, "sc_labB", 0, { wall: 0 }); for (const x of [36.6, 37.3, 38.0]) RP(l5, x, y + .55, "sc_stool", 0, { noCol: 1 }); }
+  RP(l5, 35.01, 5.5, "sc_ptable", 0, { wall: 1, noCol: 1 }); RP(l5, 39.99, 4.7, "sc_hood", Math.PI, { wall: 1 }); RP(l5, 39.99, 6.6, "sc_glass", Math.PI, { wall: 1 }); RP(l5, 35.01, 7.3, "r_shelfMetal", 0, { wall: 1 });
   RP(l5, 42.6, 4.8, "sc_copier", 0, { act: "pz_print", reach: 1.8, wide: .5 }); RP(l5, 44.99, 5.4, "r_filing", Math.PI, { wall: 1 }); RP(l5, 41.0, 5.6, "r_shelfMetal", 0, { wall: 1 });
+  RP(l5, 44.3, 7.3, "sc_tdesk", Math.PI); RP(l5, 44.3, 6.6, "sc_chair", 0); RP(l5, 43.0, 7.6, "sc_printer", Math.PI); for (const [x, y] of [[41.6, 7.3], [42.3, 7.4], [44.5, 4.4]]) RP(l5, x, y, "sc_paper", 0);
+  RP(l5, 41.01, 4.4, "sc_cab", 0, { wall: 1 }); RP(l5, 43.6, 4.4, "sc_box", 0);
   RP(l5, 48.6, 4.05, "sc_landing", Math.PI / 2, { noCol: 1, act: "pz_landing", reach: 1.8, wide: .6 });
   // ================= HỘI TRƯỜNG · LẦU 2 =================
   const h2 = makeFloor("hl2", "Hội trường · Lầu 2", 64, 38, T.scCeil, T.scHallW, T.scCourt, .03);
@@ -10989,12 +11302,15 @@ function buildSchool() {
   for (const [x, y] of [[8, 1.6], [12, 1.6], [17, 1.6], [21, 1.6], [26, 1.6], [30, 1.6], [44, 2.2], [50, 2.2], [56, 2.2], [56, 7.5], [56, 13.5], [56, 19], [8, 20.6], [13, 20.6], [26, 20.6], [30, 20.6], [11, 33], [17, 33], [23, 33], [28, 33]]) scTree(s2, x, y);
   for (const [x, y, r] of [[19, 23, 0], [42, 20, Math.PI], [8, 28, 0]]) scLamp(s2, x, y, r);
   // trong nhà thi đấu: 2 khung thành futsal, lưới bóng chuyền, 2 rổ, bảng tỉ số, tủ cúp
-  RP(s2, 4.7, 10.5, "sc_goal", 0); RP(s2, 33.3, 10.5, "sc_goal", Math.PI); RP(s2, 19, 10.5, "sc_net", Math.PI / 2, { noCol: 1 });
-  for (const x of [7.5, 13.5, 19.5, 25.5, 31.5]) RP(s2, x, 5.0, "sc_bleach", Math.PI / 2);                 // khán đài phía bắc
-  for (const x of [7.5, 13.2, 25.3, 31.3]) RP(s2, x, 17.0, "sc_bleach", -Math.PI / 2);                     // khán đài phía nam (chừa lối cửa)
-  RP(s2, 3.1, 10.5, "sc_hoop", 0); RP(s2, 34.9, 10.5, "sc_hoop", Math.PI);
+  RP(s2, 19, 10.5, "sc_net", Math.PI / 2, { noCol: 1 });   // lưới giữa sân (bóng chuyền / cầu lông)
+  for (let k = 0; k < 11; k++) RP(s2, 5.95 + k * 2.65, 4.45, "sc_bleach", Math.PI / 2, { seed: .2 });                       // khán đài phía bắc (ghế xanh) — kín cả cạnh sân
+  for (const x of [5.95, 8.6, 11.25, 13.9, 16.55, 22.6, 25.25, 27.9, 30.55, 33.2]) RP(s2, x, 17.55, "sc_bleach", -Math.PI / 2, { seed: .8 });   // khán đài phía nam (ghế đỏ), chừa lối vào
+  for (const y of [7.8, 10.5, 13.2]) { RP(s2, 2.45, y, "sc_bleach", 0, { seed: .8 }); RP(s2, 36.55, y, "sc_bleach", Math.PI, { seed: .2 }); }     // khán đài hai đầu sân
+
+  RP(s2, 4.9, 10.5, "sc_hoop", 0); RP(s2, 33.1, 10.5, "sc_hoop", Math.PI);   // bảng rổ đứng ngay vạch cuối sân
+  for (const [x, y] of [[10, 7.6], [28, 7.6], [10, 13.4], [28, 13.4], [19, 10.5]]) s2.lights.push({ x, y, h: 3.0, i: .7, r: .95, g: .97, b: 1, f: .5 });
   RP(s2, 19, 4.01, "sc_score", Math.PI / 2, { wall: 1, noCol: 1, act: "pz_score", reach: 3.5, wide: 1.3 }); RP(s2, 2.01, 5.4, "sc_trophy", 0, { wall: 1, act: "pz_trophy", reach: 1.9, wide: .8 });
-  RP(s2, 21.4, 16.7, "sc_post", -Math.PI / 2, { act: "pz_roster", reach: 1.8, wide: .5 });
+  RP(s2, 20.6, 16.3, "sc_post", -Math.PI / 2, { act: "pz_roster", reach: 1.8, wide: .5 });
   for (const [x, y] of [[8, 8], [30, 8], [8, 14], [30, 14], [19, 11]]) s2.lights.push({ x, y, h: 2.8, i: .55, r: .85, g: .9, b: 1, f: .25, cond: () => S.sc?.hall !== 0 });
   // thư viện: 6 kệ sách theo mã số (phân loại thập phân Dewey)
   [[47.2, 9.4], [50.8, 9.4], [47.2, 11], [50.8, 11], [47.2, 12.6], [50.8, 12.6]].forEach(([x, y], i) => RP(s2, x, y, "sc_shelf", 0, { act: "pz_shelf", idx: i, reach: 1.7, wide: .6, tall: 1 }));
@@ -11421,7 +11737,7 @@ function scAgitate(level = 1, who) {
   if (g.floor !== F.id) { g.arrive = t + (level >= 1 ? 3 : 6) + Math.random() * 3; }
   else if (Math.hypot(g.x - player.x, g.y - player.y) > 30) { const p = scSpot(18, 28); if (p) { g.x = p.x; g.y = p.y; } }
 }
-const scSpeed = () => (D.chase || 2.6) * .78;
+const scSpeed = () => (D.chase || 2.6) * .88;   // vẫn chạy thoát được nếu bạn chạy (Shift)
 function updateSchool(dt) {
   minGhostD = 99; CHASING = 0; heartRate = 1400;
   if (!S.started || !S.sc) return;
@@ -11432,7 +11748,7 @@ function updateSchool(dt) {
   for (const g of ghosts) {
     g.stun = Math.max(0, (g.stun || 0) - dt);
     if (g.floor !== F.id) {
-      if (g.mode === "hunt" && g.arrive && t > g.arrive) { const p = scSpot(16, 26) || scSpot(8, 40); if (p) { g.floor = F.id; g.x = p.x; g.y = p.y; g.arrive = 0; } }
+      if (g.mode === "hunt" && g.arrive && t > g.arrive) { const p = scSpot(9, 22) || scSpot(6, 40); if (p) { g.floor = F.id; g.x = p.x; g.y = p.y; g.arrive = 0; } }
       else if (g.mode !== "hunt" && t > (g.drift || 0)) { g.drift = t + 70 + Math.random() * 70; if (Math.random() < .45) { g.mode = "hunt"; g.huntT = t + 14; g.arrive = t + 2; } }
       continue;
     }
@@ -11567,7 +11883,7 @@ function scSetupChain() {
   for (const x of [58, 59, 60]) s1.grid[0][x] = "E"; for (const x of [3, 4, 5]) s2.grid[35][x] = "e";
   for (const id of SC_FLOORS) { const f = FLOORS[id]; for (const x of [18, 41]) if (f.grid[8][x] === "#") f.grid[8][x] = "W"; }
   s2.grid[34][40] = "W"; s2.grid[34][41] = "W";
-  for (let y = 12; y <= 27; y++) { s1.grid[y][55] = "."; s1.room[y * s1.w + 55] = { wall: T.scLowW, floor: T.scYardB, h: 1.25, roof: 1, ceil: T.scCeil }; s1.floorT[y * s1.w + 55] = T.scYardB; }
+
   for (const f of [s1, s2]) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (!f.floorT[y * f.w + x]) f.floorT[y * f.w + x] = T.scYard;
 }
 MAPDEFS.school = SCHOOL; ENEMY_MODEL.school = scBaoAnhModel; foeWrapModel(SCHOOL, "school");
@@ -11750,6 +12066,12 @@ function buildSchoolTextures2() {
   T.scLibW = tex(g => { R(g, 0, 0, 128, 128, "#7a3a2a"); for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) R(g, x, y, 15, 7, rnd() < .5 ? "#8a4532" : "#6f3424");
     R(g, 0, 0, 128, 5, "#d8cdb4"); R(g, 40, 22, 48, 74, "#d8cdb4"); E(g, 64, 26, 24, 16, "#d8cdb4"); R(g, 44, 26, 40, 66, "#1e2a32"); E(g, 64, 28, 20, 13, "#1e2a32"); R(g, 63, 16, 2, 76, "#d8cdb4"); R(g, 44, 56, 40, 2, "#d8cdb4"); R(g, 36, 96, 56, 5, "#cfc3a8"); },
     g => { if (rnd() < .6) { g.fillStyle = "rgba(255,200,120,.25)"; g.fillRect(44, 30, 40, 62); } });
+  T.scPTable = tex(g => { R(g, 0, 0, 128, 128, "#f4f1e6"); const C = ["#e88", "#fc8", "#ee8", "#8d8", "#8ce", "#aaf", "#dad"]; const rows = [[0, 17], [0, 1, 12, 13, 14, 15, 16, 17], [0, 1, 12, 13, 14, 15, 16, 17], [...Array(18).keys()], [...Array(18).keys()], [...Array(18).keys()], [...Array(18).keys()]];
+    rows.forEach((r, y) => r.forEach(x => R(g, 2 + x * 6.9, 18 + y * 11, 6, 10, C[(x < 2 ? 0 : x < 12 ? 4 : 2 + (x % 3)) % 7]))); for (let x = 0; x < 15; x++) { R(g, 22 + x * 6.9, 100, 6, 9, "#fc8"); R(g, 22 + x * 6.9, 111, 6, 9, "#dad"); }
+    g.fillStyle = "#333"; g.font = "bold 10px 'Times New Roman', serif"; g.textAlign = "center"; g.fillText("BẢNG TUẦN HOÀN", 64, 12); });
+  T.scParkF = tex(g => { pan(g, "#7d7d78", "rgba(0,0,0,.06)", 300); R(g, 0, 0, 128, 3, "#e8e4d8"); R(g, 0, 125, 128, 3, "#e8e4d8"); R(g, 0, 0, 3, 128, "#d9b43a"); });
+  T.scTon = tex(g => { R(g, 0, 0, 128, 128, "#8c9aa0"); for (let x = 0; x < 128; x += 8) { R(g, x, 0, 4, 128, "#a6b3b8"); R(g, x + 4, 0, 1, 128, "#6c787c"); } for (let i = 0; i < 40; i++) R(g, rnd() * 128, rnd() * 128, 3, 2, "rgba(120,80,40,.15)"); });
+  T.scParkSign = tex(g => { R(g, 0, 0, 128, 128, "#14507a"); R(g, 0, 0, 128, 10, "#f2f2f2"); R(g, 0, 118, 128, 10, "#f2f2f2"); g.save(); g.scale(1 / 4, 1); g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 62px 'Times New Roman', serif"; g.fillText("NHÀ XE HỌC SINH", 256, 86); g.restore(); });
   T.scCork = tex(g => { pan(g, "#a8784a", "rgba(60,30,10,.25)", 500); const P = ["#f3efe2", "#f5e27a", "#9fd2f0", "#f0a8b8", "#b8e0a0"]; for (let i = 0; i < 9; i++) { const x = 6 + (i % 3) * 41 + rnd() * 6, y = 8 + Math.floor(i / 3) * 40 + rnd() * 6; R(g, x, y, 30, 30, P[i % 5]); for (let k = 0; k < 4; k++) R(g, x + 4, y + 6 + k * 6, 20 - rnd() * 8, 2, "rgba(40,40,60,.45)"); R(g, x + 13, y + 1, 4, 4, "#c03030"); } });
   T.scSlogan = tex(g => { R(g, 0, 0, 128, 128, "#c8201c"); R(g, 0, 0, 128, 6, "#f2c94c"); R(g, 0, 122, 128, 6, "#f2c94c"); g.save(); g.scale(1 / 8, 1); g.fillStyle = "#f8e08a"; g.textAlign = "center"; g.font = "bold 74px 'Times New Roman', serif"; g.fillText("TIÊN HỌC LỄ — HẬU HỌC VĂN", 512, 92); g.restore(); });
   T.scCabT = tex(g => { pan(g, "#b89466", "rgba(70,40,15,.12)", 260); for (let i = 0; i < 30; i++) R(g, 0, rnd() * 128, 128, 1, "rgba(80,50,20,.12)"); R(g, 4, 4, 120, 120, "rgba(0,0,0,0)"); });
@@ -11834,7 +12156,7 @@ function scWindows() {
   }
   const s1 = FLOORS.s1; if (s1) s1.sprites.push({ k: "sc_bigsign", x: 31.5, y: 12.02, rot: Math.PI / 2, noCol: 1, deco: 1 });
 }
-function scInnerWalls() { const f = FLOORS.s1; if (!f) return; for (let y = 3; y <= 11; y++) for (let x = 13; x <= 50; x++) if (f.grid[y][x] === "#") f.grid[y][x] = "m";
+function scInnerWalls() { const f = FLOORS.s1; if (!f) return; for (let y = 9; y <= 11; y++) for (let x = 1; x <= 6; x++) if (f.grid[y][x] === "#") f.grid[y][x] = "."; for (let y = 3; y <= 11; y++) for (let x = 13; x <= 50; x++) if (f.grid[y][x] === "#") f.grid[y][x] = "m";
   for (const sp of f.sprites) if (sp.k === "sc_door" && sp.wc === "#") sp.wc = "m"; }
 // ---------- bày đồ cho đầy đủ: hành lang, phòng chức năng, sân trường, thư viện ----------
 function scYardFill() {
@@ -11856,6 +12178,7 @@ function scYardFill() {
 }
 function scNoSolid() { for (const f of Object.values(FLOORS)) for (const sp of f.sprites) if (sp.k && sp.k.startsWith("sc_")) sp.noSolidify = 1; }   // va chạm đã đặt sẵn → khỏi dựng lại từng mô hình lúc vào game (nhanh hơn nhiều)
 function scDress() {
+  { const s1 = FLOORS.s1; if (s1) { s1.floorT = s1.floorT || []; for (let y = 11; y <= 28; y++) for (let x = 54; x <= 62; x++) s1.floorT[y * s1.w + x] = (x === 58 || x === 59) ? T.scYardB : T.scParkF || T.scYardB; } }
   const S1 = FLOORS.s1, S2 = FLOORS.s2, NN = Math.PI / 2, SS = -Math.PI / 2;
   SC_FLOORS.forEach((id, n) => { const f = FLOORS[id]; if (!f) return;
     SC_ROOMS.forEach(([a, b], i) => { if (n === 0 && i === 2) return;
@@ -11918,6 +12241,8 @@ function scPrebuild() { const ids = Object.keys(FLOORS).filter(id => !FLOORS[id]
   const step = () => { if (FLOORS !== gen || MAPID !== "school") return; while (i < ids.length && FLOORS[ids[i]].mesh) i++; if (i >= ids.length) return; const f = FLOORS[ids[i++]];
     const F0 = F; F = f; try { buildFloorMesh(f); } catch (e) { console.warn(e); } finally { F = F0; } setTimeout(step, 350); };
   setTimeout(step, 600); }
+setupWatchers = (o => function () { if (MAPID === "school") { WATCHERS.length = 0; return; } return o(); })(setupWatchers);
+Object.assign(REAL_H, { fdesk: 1.25, fcab: 1.3 });   // (map nhà máy) bàn quản đốc & tủ hồ sơ đúng cỡ người thật
 // ---------- 3D thật (Poly Haven): vật liệu quét PBR cho sàn/trần/sân, mô hình quét cho bàn ghế, giường ----------
 if (typeof SCAN_SURF !== "undefined") Object.assign(SCAN_SURF, { scTile: "floor_tiles_08", scTileC: "interior_tiles", scYard: "concrete_floor_worn_001", scYardB: "concrete_tiles", scCeil: "white_plaster_02",
   scCourt: "old_wood_floor", scCarpet: "dirty_carpet", scStage: "brown_planks_03", scSportW: "corrugated_iron_03" });
@@ -11931,6 +12256,180 @@ if (typeof SCAN_MAP_LAYOUT !== "undefined") SCAN_MAP_LAYOUT.school = {
 };
 furniture = (o => function (v, s) { if (s && s.k && s.k.startsWith("sc_") && typeof SCAN !== "undefined" && SCAN.building && typeof scanPlan === "function" && scanPlan(s)) return; return o(v, s); })(furniture);
 
+// ======================= LÂU ĐÀI: khiên huy hiệu ở kho vũ khí dễ nhận ra hơn =======================
+const CREST_AT = [];
+if (MAPDEFS.castle) MAPDEFS.castle.build = (o => function () { const r = o(); CREST_AT.length = 0; try { const a = FLOORS.c1; if (a) for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) if (a.grid[y][x] === "h")
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (a.grid[y + dy]?.[x + dx] === ".") { const gx = x + .5 + dx * .75, gy = y + .5 + dy * .75; CREST_AT.push([gx, gy]); a.sprites.push({ k: "sc_glint", x: gx, y: gy, rot: 0, noCol: 1, deco: 1, noSolidify: 1, kind: "glint" }); break; } } catch (e) {} return r; })(MAPDEFS.castle.build);
+schoolModel = (o => function (v, s) {
+  if (s.k === "sc_glint") { if (MAPID === "castle" && S.p1) return; const f0 = facing(0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), a = t * 1.6, r = .09 + Math.sin(t * 3) * .02;
+    for (let i = 0; i < 4; i++) { const q = a + i * Math.PI / 2, x = Math.cos(q) * .55, z = Math.sin(q) * .55; pbox(v, X, x - r, 1.5 + Math.sin(t * 2 + i) * .12 - r, z - r, x + r, 1.5 + Math.sin(t * 2 + i) * .12 + r, z + r, T.gold || T.metal); } return; }
+  return o(v, s);
+})(schoolModel);
+gameStep = (o => function (dt) { o(dt);
+  if (MAPID !== "castle" || !S.started || S.paused || S.p1 || F.id !== "c1") return;
+  let dC = 99; for (const [x, y] of CREST_AT) dC = Math.min(dC, Math.hypot(player.x - x, player.y - y)); const inArm = dC < 7;
+  if (inArm && !S.crestHint) { S.crestHint = 1; say("Trên bức tường phía đông của kho vũ khí, có thứ gì đó lấp lánh ánh vàng..."); }
+  if (inArm) { S.glintT = (S.glintT || 0) - dt; if (S.glintT <= 0) { S.glintT = 3.5; const d = dC; tone(1760, 0, .5, Math.max(.004, .02 - d * .0015), "sine"); tone(2637, .08, .6, Math.max(.003, .012 - d * .001), "sine"); } }
+})(gameStep);
+
+// ======================= XÍ NGHIỆP: đèn bàn quản đốc sáng để nhận ra bàn làm việc =======================
+if (MAPDEFS.factory) MAPDEFS.factory.build = (o => function () { const r = o(); try { for (const f of Object.values(FLOORS)) for (const sp of f.sprites) if (sp.k === "fdesk") f.lights.push({ x: sp.x + .35, y: sp.y - .25, h: .7, i: .75, r: 1, g: .85, b: .55, f: .08 }); } catch (e) {} return r; })(MAPDEFS.factory.build);
+
+// ======================= MA TRƯỜNG HỌC: đi lung tung khắp trường, gặp là rượt =======================
+//  · Khoảng 45–60 giây sau khi vào trường, con ma đầu tiên xuất hiện (con thứ hai — nếu chọn cả hai — muộn hơn ~25 giây).
+//  · Ma đi lang thang bất kỳ đâu trên tầng của nó, cứ 40–70 giây lại đổi sang một khu/tầng khác (gần một nửa số lần là tầng bạn đang đứng).
+//  · Thấy bạn trong tầm ~9 ô (không bị tường che) là rượt; mất dấu ~5 giây thì quay lại lang thang. Chạy (Shift) vẫn thoát được.
+const SC_ALLF = () => [...SC_FLOORS, "hl2", "s2"].filter(id => FLOORS[id]);
+function scPlace(g, fid) {
+  if (fid === F.id) { let p = null; for (let k = 0; k < 12; k++) { p = scSpot(9, 40) || scSpot(6, 60); if (p && F.grid[Math.floor(p.y)][Math.floor(p.x)] === ".") break; p = null; } if (!p) return false; g.x = p.x; g.y = p.y; }
+  else { const f = FLOORS[fid], F0 = F; if (!f) return false; F = f; try { const p = randomFloor(0); g.x = p.x; g.y = p.y; } finally { F = F0; } }
+  g.floor = fid; g.tx = null; g.mode = "roam"; g.arrive = 0; return true;
+}
+scSpawn = function () {
+  S.scGh = 1; S.woke = true; S.omen = 1; S.ghostTimed = 1; ghosts.length = 0;
+  const who = FOE.pick === "ab" ? [0, 1] : FOE.pick === "b" ? [1] : [0];
+  who.forEach((w, i) => ghosts.push({ x: 0, y: 0, floor: "_", tx: null, ty: null, mul: 1, arrive: 0, rise: 1, face: 0, state: "patrol", mode: "roam", stare: 0, gone: 0, who: w,
+    drift: 1e12, enter: t + 45 + i * 25 + Math.random() * 15, hop: 0 }));
+};
+updateSchool = (o => function (dt) {
+  if (S.started && S.sc && S.scGh && !S.ending && !S.paused) for (const g of ghosts) {
+    if (g.floor === "_") { if (t > g.enter) { const fid = Math.random() < .6 ? F.id : SC_ALLF()[Math.floor(Math.random() * SC_ALLF().length)]; if (scPlace(g, fid)) { g.drift = t + 40 + Math.random() * 40; g.hop = t + 40 + Math.random() * 30;
+          if (!S.scFirstWarn) { S.scFirstWarn = 1; say("...Một luồng gió lạnh lùa qua hành lang. Trong trường không chỉ có mình bạn."); } } } continue; }
+    if (g.mode !== "hunt" && t > (g.hop || 0)) { g.hop = t + 40 + Math.random() * 30; const all = SC_ALLF().filter(id => id !== g.floor);
+      const fid = Math.random() < .45 && F.id !== g.floor ? F.id : all[Math.floor(Math.random() * all.length)]; if (fid) scPlace(g, fid); }
+  }
+  if (S.started && S.sc && !S.paused) for (const g of ghosts) if (g.floor === F.id && g.mode !== "hunt" && !(g.stun > 0)) scRoamPath(g);
+  return o(dt);
+})(updateSchool);
+SCHOOL.update = updateSchool;
+function scRoamPath(g) {   // lang thang theo đường đi thật (vòng qua tường, qua cửa) tới một điểm bất kỳ trên tầng
+  const f = F, W = f.w, H = f.h, cx = Math.floor(g.x), cy = Math.floor(g.y), pass = c => c === "." || c === SC_DR;
+  if (f.grid[cy]?.[cx] === SC_DR) { const s0 = scDoorAt(f, cx, cy); if (s0) scDoorSet(f, s0, 1, "ghost"); }
+  if (!g.gfld || g.gfid !== f.id || t > g.gT || g.gfld[cy * W + cx] === 0 || g.gfld[cy * W + cx] < 0) {
+    const p = randomFloor(0), gx = Math.floor(p.x), gy = Math.floor(p.y), d = new Int16Array(W * H).fill(-1), q = new Int32Array(W * H); let h = 0, tl = 0;
+    d[gy * W + gx] = 0; q[tl++] = gy * W + gx;
+    while (h < tl) { const c = q[h++], x = c % W, y = (c / W) | 0; for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const k = ny * W + nx; if (d[k] < 0 && pass(f.grid[ny][nx])) { d[k] = d[c] + 1; q[tl++] = k; } } }
+    g.gfld = d; g.gfid = f.id; g.gT = t + 30; if (d[cy * W + cx] < 0) { g.gfld = null; return; }
+  }
+  const d = g.gfld, here = d[cy * W + cx]; let best = here, bx = null;
+  for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) { const v = d[ny * W + nx]; if (v >= 0 && v < best) { best = v; bx = [nx, ny]; } }
+  if (!bx) return;
+  if (f.grid[bx[1]][bx[0]] === SC_DR) { const s_ = scDoorAt(f, bx[0], bx[1]); if (s_ && Math.hypot(s_.x - g.x, s_.y - g.y) < 1.1) scDoorSet(f, s_, 1, "ghost"); }
+  g.tx = bx[0] + .5; g.ty = bx[1] + .5; g.rt = t + 12;
+}
+scAgitate = (o => function (level, who) { const g = who || scGhostNear(); if (g && g.floor === "_") return; return o(level, g); })(scAgitate);
+
+// ======================= LÂU ĐÀI bố cục mới: vật liệu, kiểu phòng & mô hình riêng =======================
+if (typeof CASTLE !== "undefined" && !CASTLE.tex.includes(buildCastleTexturesV2)) CASTLE.tex.push(buildCastleTexturesV2);
+roomKind = (o => function (f, x, y) {
+  if (MAPID === "castle" && f.id === "c1") { const r = f.room[y * f.w + x], fl = r && (Array.isArray(r.floor) ? r.floor[0] : r.floor);
+    if (fl === T.cCobble || fl === T.cTowerF) return null; if (fl === T.cLimeF) return "throne"; if (fl === T.cKitF) return "keep"; }
+  return o(f, x, y);
+})(roomKind);
+schoolModel = (o => function (v, s) {
+  const k = s.k; if (!/^sc_c(well|tree|statue|bench|hearth|tableK|pot|barrel)$/.test(k)) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m);
+  const st = T.stoneW, wd = T.darkwood || T.wood, mt = T.metal, S_ = (x, y, z, rr, m, n = 7) => psphere(v, X, x, y, z, rr, n, m);
+  switch (k) {
+    case "sc_cwell": C(0, 0, 0, .9, 1.1, 1.1, 14, st); C(0, 0, .9, 1.0, 1.18, 1.18, 14, st); C(0, 0, .85, .9, .95, .95, 14, T.dark || mt);
+      for (const x of [-1.05, 1.05]) B(x - .08, .9, -.08, x + .08, 2.4, .08, wd); B(-1.15, 2.35, -.1, 1.15, 2.5, .1, wd); C(0, 0, 1.6, 2.3, .015, .015, 4, mt); B(-.15, 1.3, -.15, .15, 1.6, .15, wd); B(-.7, 2.5, -.7, .7, 2.6, .7, T.roofTile || wd); break;
+    case "sc_ctree": { C(0, 0, 0, 3.2, .22, .12, 8, T.bark || wd); const sd = s.seed || .3; for (let i = 0; i < 6; i++) { const a = i * 1.05 + sd * 3, h = 1.6 + i * .25, L = 1.1 + (i % 3) * .3;
+        const B2 = XL(X, 0, h, 0, Math.cos(a) * .9, Math.sin(a) * .9); pcyl(v, B2, 0, 0, h, h + L, .07, .02, 5, T.bark || wd, T.bark || wd); } break; }
+    case "sc_cstatue": B(-.45, 0, -.45, .45, .7, .45, st); C(0, 0, .7, 1.9, .26, .22, 10, T.r_greyP || st); S_(0, 2.05, 0, .17, T.r_greyP || st, 8); B(-.5, 1.4, -.08, -.22, 1.5, .08, T.r_greyP || st); B(.15, 0, .5, .45, .25, .7, T.r_greyP || st); break;
+    case "sc_cbench": B(-.9, 0, -.25, -.75, .42, .25, st); B(.75, 0, -.25, .9, .42, .25, st); B(-1.0, .42, -.28, 1.0, .5, .28, st); break;
+    case "sc_chearth": B(-1.3, 0, -.6, 1.3, 2.2, -.2, T.cSoot || st); B(-1.0, 0, -.6, 1.0, 1.1, .3, T.dark || st); B(-1.4, 2.2, -.7, 1.4, 2.4, .35, T.cSoot || st); C(0, 0, .15, .9, .4, .45, 12, T.dark || mt); C(0, 0, .9, .95, .48, .48, 12, mt); B(-.9, 0, -.2, .9, .12, .3, T.ember || T.glassR || st); break;
+    case "sc_ctableK": B(-1.2, .82, -.55, 1.2, .9, .55, wd); for (const x of [-1.05, 1.05]) for (const z of [-.42, .42]) B(x - .06, 0, z - .06, x + .06, .82, z + .06, wd); B(-.6, .9, -.2, -.2, 1.0, .1, T.bone || wd); C(.6, 0, .9, 1.15, .18, .15, 10, mt); break;
+    case "sc_cpot": C(0, 0, 0, .7, .32, .38, 12, T.dark || mt); C(0, 0, .7, .75, .4, .4, 12, mt); break;
+    case "sc_cbarrel": C(0, 0, 0, 1.0, .36, .42, 12, wd); for (const y of [.15, .85]) C(0, 0, y, y + .05, .43, .43, 12, mt); C(0, 0, 1.0, 1.02, .36, .36, 12, wd); break;
+  }
+})(schoolModel);
+
+// ======================= BỐ CỤC MỚI CÁC MAP: cầu thang dời theo bố cục mới · vật liệu riêng cho căn nhà =======================
+travel = (o => function (to, x, y, a) { const f = FLOORS[to]; if (f && f.remapTravel && f.remap) [x, y] = f.remap(x, y); return o(to, x, y, a); })(travel);
+function buildHouseTexturesV2() {
+  T.hGreen = tex(g => { R(g, 0, 0, 128, 128, "#1e3a2c"); g.fillStyle = "#2a4e3a"; for (let y = 0; y < 128; y += 32) for (let x = (y / 32) % 2 * 16; x < 128; x += 32) { g.beginPath(); g.ellipse(x + 16, y + 16, 8, 13, 0, 0, Math.PI * 2); g.fill(); } R(g, 0, 98, 128, 30, "#3a2414"); R(g, 0, 98, 128, 3, "#5a3a1e"); grime(g, 128, 128, 500, .25); });
+  T.hStripe = tex(g => { R(g, 0, 0, 128, 128, "#6a5a44"); for (let x = 0; x < 128; x += 16) { R(g, x, 0, 7, 98, "#7c6a50"); R(g, x + 7, 0, 1, 98, "#5a4a36"); } R(g, 0, 98, 128, 30, "#3a2a1c"); R(g, 0, 98, 128, 3, "#2a1c12"); grime(g, 128, 128, 700, .3); for (let i = 0; i < 4; i++) stain(g, rnd() * 128, rnd() * 90, 10, "rgba(40,30,10,.3)"); });
+}
+if (typeof HOUSE !== "undefined") HOUSE.tex.push(buildHouseTexturesV2);
+
+function buildFactoryTexturesV2() {
+  T.hazardF = tex(g => { R(g, 0, 0, 128, 128, "#3e3e3a"); for (let i = 0; i < 400; i++) R(g, rnd() * 128, rnd() * 128, 2, 2, "rgba(0,0,0,.2)"); R(g, 0, 0, 128, 10, "#c8a020"); for (let x = 0; x < 128; x += 20) { g.fillStyle = "#151515"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x + 18, 10); g.lineTo(x + 10, 10); g.fill(); } });
+  T.dyeW = tex(g => { R(g, 0, 0, 128, 128, "#3a4a52"); for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 * 8; x < 128; x += 16) R(g, x + 1, y + 1, 14, 14, "#4a5c66"); for (let i = 0; i < 12; i++) { const c = ["rgba(120,20,90,.35)", "rgba(20,80,140,.35)", "rgba(160,120,20,.35)"][i % 3]; R(g, rnd() * 128, 40 + rnd() * 40, 2 + rnd() * 3, 50 + rnd() * 40, c); } });
+  T.dyeF = tex(g => { R(g, 0, 0, 128, 128, "#2e3436"); for (let i = 0; i < 16; i++) stain(g, rnd() * 128, rnd() * 128, 8 + rnd() * 16, ["rgba(120,20,90,.45)", "rgba(20,80,140,.45)", "rgba(160,120,20,.4)"][i % 3]); grime(g, 128, 128, 700, .3); });
+  T.dyeLiq = [["#5a0a40", "#c02080"], ["#0a2a5a", "#2060c0"], ["#5a4a08", "#c8a020"], ["#0a4a1a", "#20a040"]].map(([a, b]) => tex(g => { R(g, 0, 0, 128, 128, a); for (let i = 0; i < 30; i++) E(g, rnd() * 128, rnd() * 128, 6 + rnd() * 10, 3, b); }));
+}
+if (typeof FACTORY !== "undefined") FACTORY.tex.push(buildFactoryTexturesV2);
+schoolModel = (o => function (v, s) {
+  if (s.k !== "sc_fvat") return o(v, s);
+  const f0 = facing(0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), mt = T.steelB || T.metal, liq = (T.dyeLiq || [])[(s.seed || 0) % 4] || T.glassR;
+  pcyl(v, X, 0, 0, 0, 1.1, 1.0, 1.0, 16, mt, mt); pcyl(v, X, 0, 0, 1.05, 1.08, .94, .94, 16, liq, liq); pcyl(v, X, 0, 0, 1.1, 1.18, 1.05, 1.05, 16, mt, mt);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; pbox(v, X, Math.cos(a) * .95 - .05, 0, Math.sin(a) * .95 - .05, Math.cos(a) * .95 + .05, 1.15, Math.sin(a) * .95 + .05, mt); }
+  pbox(v, X, -.04, 1.1, -.9, .04, 1.9, -.86, mt); pbox(v, X, -.04, 1.86, -.9, .04, 1.9, .2, mt); pbox(v, X, -.25, 0, -1.35, .25, 1.15, -1.05, mt);
+})(schoolModel);
+
+function buildCemTexturesV2() {
+  T.cemWater = tex(g => { R(g, 0, 0, 128, 128, "#0a1210"); for (let i = 0; i < 30; i++) E(g, rnd() * 128, rnd() * 128, 10 + rnd() * 16, 2, "rgba(120,140,130,.12)"); for (let i = 0; i < 14; i++) E(g, rnd() * 128, rnd() * 128, 5, 3, "rgba(40,70,30,.5)"); }, g => { for (let i = 0; i < 6; i++) E(g, rnd() * 128, rnd() * 128, 14, 1.5, "rgba(140,170,200,.10)"); });
+  T.cemMaus = tex(g => { R(g, 0, 0, 128, 128, "#6a6a60"); for (let y = 0; y < 128; y += 16) for (let x = (y / 16) % 2 * 16; x < 128; x += 32) R(g, x + 1, y + 1, 30, 14, "#7a7a6e"); grime(g, 128, 128, 1200, .4); for (let i = 0; i < 6; i++) stain(g, rnd() * 128, 80 + rnd() * 48, 10, "rgba(40,60,30,.5)"); });
+}
+if (typeof CEMETERY !== "undefined") CEMETERY.tex.push(buildCemTexturesV2);
+schoolModel = (o => function (v, s) {
+  if (!/^sc_g(incense|maus|wall|reed)$/.test(s.k)) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m);
+  const st = T.cemMaus || T.mausW || T.stoneW;
+  switch (s.k) {
+    case "sc_gincense": C(0, 0, 0, .12, .09, .11, 10, T.r_greyP || st); for (let i = 0; i < 3; i++) { const x = (i - 1) * .03; B(x - .004, .12, -.004, x + .004, .42, .004, T.dark || st); B(x - .008, .42, -.008, x + .008, .44, .008, T.glassR || T.clRed); } break;
+    case "sc_gmaus": B(-1.1, 0, -1.3, 1.1, .25, 1.3, st); B(-.95, .25, -1.15, .95, 2.1, 1.15, st); B(-1.15, 2.1, -1.35, 1.15, 2.3, 1.35, st);
+      for (let i = 0; i < 4; i++) B(-1.1 + i * .05, 2.3 + i * .14, -1.3 + i * .14, 1.1 - i * .05, 2.44 + i * .14, 1.3 - i * .14, st);
+      B(-.45, .25, 1.15, .45, 1.65, 1.2, T.dark || T.metal); for (let i = 0; i < 5; i++) B(-.4 + i * .2, .25, 1.2, -.37 + i * .2, 1.6, 1.23, T.metal); B(-.6, 1.75, 1.15, .6, 1.95, 1.22, T.r_greyP || st);
+      for (const sx of [-1, 1]) { B(sx * 1.0 - .12, 0, 1.15, sx * 1.0 + .12, 2.1, 1.38, st); } break;
+    case "sc_gwall": for (let i = -6; i <= 6; i++) { const h = .45 + ((i * 7 + 13) % 5) * .04; if ((i * 13 + 5) % 9 === 0) continue; B(i * .42 - .2, 0, -.2, i * .42 + .2, h, .2, st); } break;
+    case "sc_greed": { const sd = s.seed || .5; for (let i = 0; i < 7; i++) { const a = i * .9 + sd * 6, r = .1 + (i % 3) * .08, h = .7 + ((i * 37 + sd * 10) % 5) * .14; B(Math.cos(a) * r - .01, 0, Math.sin(a) * r - .01, Math.cos(a) * r + .01, h, Math.sin(a) * r + .01, T.leaves || T.grass); if (i % 2) B(Math.cos(a) * r - .025, h, Math.sin(a) * r - .025, Math.cos(a) * r + .025, h + .14, Math.sin(a) * r + .025, T.bark || T.darkwood); } break; }
+  }
+})(schoolModel);
+
+// ======================= RỪNG: thêm những vùng khác hẳn nhau — con suối có cầu gỗ, đầm lầy, trảng nấm phát sáng, chòi săn, hàng rào trại cũ =======================
+function buildForestTexturesV2() { buildCemTexturesV2(); T.fMoss = tex(g => { R(g, 0, 0, 128, 128, "#1e2a14"); for (let i = 0; i < 300; i++) E(g, rnd() * 128, rnd() * 128, 2 + rnd() * 4, 2 + rnd() * 3, `rgba(${40 + rnd() * 30 | 0},${70 + rnd() * 40 | 0},${20 + rnd() * 20 | 0},.6)`); }); }
+if (typeof FOREST !== "undefined") { FOREST.tex.push(buildForestTexturesV2); FOREST.build = (o => function () { const f = o(); try { forestZones(f); } catch (e) { console.warn(e); } return f; })(FOREST.build); }
+function forestZones(f) {
+  const K = (x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o }), W = f.w, walk = (x, y) => f.grid[Math.floor(y)]?.[Math.floor(x)] === "." && !f.room[Math.floor(y) * W + Math.floor(x)];
+  const free = (x, y, d) => walk(x, y) && !f.sprites.some(q => (q.solid || q.act) && Math.hypot(q.x - x, q.y - y) < d);
+  // 1) con suối cạn uốn qua rừng (nước nông, lội qua được), cầu gỗ ở chỗ lối mòn băng qua
+  const P = [[3, 46], [20, 38], [38, 44], [67, 24]]; const pts = []; for (let i = 0; i <= 120; i++) { const u = i / 120, m = 1 - u; pts.push([m * m * m * P[0][0] + 3 * m * m * u * P[1][0] + 3 * m * u * u * P[2][0] + u * u * u * P[3][0], m * m * m * P[0][1] + 3 * m * m * u * P[1][1] + 3 * m * u * u * P[2][1] + u * u * u * P[3][1]]); }
+  const bridges = [];
+  for (const [px, py] of pts) for (let y = Math.floor(py - 2); y <= py + 2; y++) for (let x = Math.floor(px - 2); x <= px + 2; x++) { if (Math.hypot(x + .5 - px, y + .5 - py) > 1.25) continue; const k = y * W + x;
+    if (f.grid[y]?.[x] === "." && !f.room[k]) { if (f.path.has(k)) { if (!bridges.some(b => Math.hypot(b[0] - x, b[1] - y) < 3)) bridges.push([x + .5, y + .5, Math.atan2(P[3][1] - P[0][1], P[3][0] - P[0][0])]); } else f.floorT[k] = T.cemWater; } }
+  for (let i = 0; i < pts.length; i += 3) for (const sd of [-1, 1]) { const [x0, y0] = pts[Math.max(0, i - 1)], [x1, y1] = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(x1 - x0, y1 - y0) || 1, x = pts[i][0] - (y1 - y0) / L * 1.7 * sd, y = pts[i][1] + (x1 - x0) / L * 1.7 * sd; if (free(x, y, .9) && Math.random() < .6) K(x, y, "sc_greed", { seed: Math.random() }); }
+  for (const [x, y, r] of bridges) K(x, y, "sc_fbridge", { rot: r, noSolidify: 1 });
+  f.labels.push(["Suối cạn", 20.5, 38.5, 6]);
+  // 2) đầm lầy quanh hồ nước đen
+  for (let y = 22; y <= 38; y++) for (let x = 52; x <= 68; x++) { const k = y * W + x; if (f.grid[y][x] === "." && !f.room[k] && !f.path.has(k) && Math.hypot((x - 60) / 6, (y - 30) / 5.5) < 1 && ((x * 7 + y * 13) % 5) < 3) f.floorT[k] = T.cemWater; }
+  for (let i = 0; i < 18; i++) { const x = 54 + Math.random() * 12, y = 25 + Math.random() * 10; if (free(x, y, 1.2)) K(x, y, i % 3 ? "sc_greed" : "dead", { seed: Math.random(), solid: i % 3 ? 0 : .3 }); }
+  f.lights.push({ x: 60, y: 30, h: .4, i: .35, r: .4, g: 1, b: .5, f: .8 });
+  // 3) trảng nấm phát sáng
+  for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28, r = Math.random() * 3, x = 46 + Math.cos(a) * r, y = 63 + Math.sin(a) * r; if (free(x, y, .6)) K(x, y, "sc_fmush", { seed: Math.random(), noSolidify: 1 }); }
+  for (let y = 59; y <= 67; y++) for (let x = 42; x <= 50; x++) if (f.grid[y]?.[x] === "." && !f.path.has(y * W + x)) f.floorT[y * W + x] = T.fMoss || f.floorT[y * W + x];
+  f.lights.push({ x: 46, y: 63, h: .3, i: .6, r: .3, g: .9, b: 1, f: .5 }); f.labels.push(["Trảng nấm", 46, 63, 4]);
+  // 4) chòi săn trên cao & hàng rào trại cũ quanh làng bỏ hoang
+  if (free(62.5, 10, 1.5)) K(62.5, 10, "sc_ftower", { solid: .9 });
+  for (let a = 0; a < 18; a++) { const th = a / 18 * Math.PI * 2, x = 58 + Math.cos(th) * 6.3, y = 58 + Math.sin(th) * 6.3; if (a % 5 !== 2 && free(x, y, .8)) K(x, y, "sc_ffence", { rot: th + Math.PI / 2, noSolidify: 1 }); }
+  // 5) cây đổ khổng lồ nằm cạnh lối mòn
+  if (free(6, 26, 1.6)) K(6, 26, "sc_flog", { rot: 1.2, solid: .5 });
+}
+schoolModel = (o => function (v, s) {
+  if (!/^sc_f(bridge|mush|tower|fence|log)$/.test(s.k)) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m);
+  const wd = T.darkwood || T.wood, bk = T.bark || wd;
+  switch (s.k) {
+    case "sc_fbridge": for (let i = -6; i <= 6; i++) B(i * .26 - .11, .08, -1.0, i * .26 + .11, .14, 1.0, wd); for (const z of [-1.05, 1.05]) { B(-1.7, .14, z - .05, 1.7, .22, z + .05, wd); for (const x of [-1.6, 0, 1.6]) B(x - .05, 0, z - .05, x + .05, .9, z + .05, wd); B(-1.7, .85, z - .04, 1.7, .9, z + .04, wd); } break;
+    case "sc_fmush": { const sd = s.seed || .5, h = .12 + sd * .2; C(0, 0, 0, h, .03, .025, 6, T.bone || wd); C(0, 0, h, h + .05, .1 + sd * .06, .02, 10, T.glassB || T.glassG); break; }
+    case "sc_ftower": for (const x of [-1, 1]) for (const z of [-1, 1]) B(x * 1.0 - .07, 0, z * 1.0 - .07, x * 1.0 + .07, 4.2, z * 1.0 + .07, bk); B(-1.2, 3.2, -1.2, 1.2, 3.3, 1.2, wd);
+      for (const z of [-1.15, 1.15]) B(-1.2, 3.3, z - .04, 1.2, 4.0, z + .04, wd); for (const x of [-1.15, 1.15]) B(x - .04, 3.3, -1.2, x + .04, 4.0, 1.2, wd); B(-1.4, 4.2, -1.4, 1.4, 4.35, 1.4, wd);
+      for (let i = 0; i < 11; i++) B(-.3, i * .3, 1.2 + i * .02, .3, i * .3 + .05, 1.28 + i * .02, wd); for (const x of [-.3, .3]) B(x - .03, 0, 1.2, x + .03, 3.3, 1.3, wd); break;
+    case "sc_ffence": B(-.05, 0, -.05, .05, 1.1, .05, bk); B(-1.05, .75, -.03, 1.05, .82, .03, wd); B(-1.05, .35, -.03, 1.05, .42, .03, wd); break;
+    case "sc_flog": { const B2 = XL(X, 0, .55, 0, 0, Math.PI / 2); pcyl(v, B2, 0, 0, -4.5, 4.5, .55, .45, 12, bk, wd); for (let i = 0; i < 4; i++) B(-4 + i * 2.3, .8, -.05, -3.8 + i * 2.3, 1.6, .05, bk); break; }
+  }
+})(schoolModel);
+
 try { buildMenus(); } catch (e) {}
 // sân trường lát bê tông: cỏ chỉ mọc ở bồn cây, bãi cỏ khu thể thao và sát chân hàng rào
 growGrass = (o => function (f) {
@@ -11940,6 +12439,103 @@ growGrass = (o => function (f) {
     for (let i = 0, n = 1 + Math.floor(Math.random() * 2); i < n; i++) f.sprites.push({ k: "r_grass", x: x + .1 + Math.random() * .8, y: y + .1 + Math.random() * .8, rot: Math.random() * 6.28, deco: 1, seed: Math.random(), tall: .35 + Math.random() * .4, noSolidify: 1 });
   }
 })(growGrass);
+
+// ===== bản 80: RỪNG NHIỀU LOÀI CÂY & MỌC DÀY =====
+// Thông, vân sam, bách, sồi, bạch dương, cây vặn vẹo, liễu rủ, cây chết, cây cháy — cây sát nhau như rừng thật
+function buildForestTreeTex() {
+  const leafT = (base, cols, n = 420) => tex(g => { R(g, 0, 0, 128, 128, base); for (let i = 0; i < n; i++) { g.save(); g.translate(rnd() * 128, rnd() * 128); g.rotate(rnd() * 6.3); E(g, 0, 0, 2 + rnd() * 3, 1.2 + rnd() * 1.4, cols[Math.floor(rnd() * cols.length)]); g.restore(); } grime(g, 128, 128, 500, .3); });
+  T.fLeafO = leafT("#16220f", ["#22341a", "#2c4220", "#1a2a12", "#33481f"]);
+  T.fLeafA = leafT("#2a160a", ["#5a2a10", "#6e3814", "#3e200c", "#7a4a18", "#4a1e0c"]);
+  T.fLeafY = leafT("#26300f", ["#4a5a1c", "#5e6a22", "#3a4a16", "#6e7a2a"]);
+  T.fWillow = tex(g => { R(g, 0, 0, 128, 128, "#1a2414"); for (let i = 0; i < 260; i++) { const x = rnd() * 128, y = rnd() * 128; g.strokeStyle = rnd() < .5 ? "rgba(70,95,45,.85)" : "rgba(35,55,25,.9)"; g.lineWidth = .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 2, y + 8 + rnd() * 10); g.stroke(); } });
+  T.fNeedleB = tex(g => { R(g, 0, 0, 128, 128, "#0e1a1c"); for (let i = 0; i < 1400; i++) { const x = rnd() * 128, y = rnd() * 128; g.strokeStyle = rnd() < .5 ? "rgba(40,70,72,.9)" : "rgba(18,36,40,.9)"; g.lineWidth = .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 5, y + 3 + rnd() * 4); g.stroke(); } });
+  T.fBirch = tex(g => { R(g, 0, 0, 128, 128, "#bdb8aa"); for (let i = 0; i < 70; i++) R(g, rnd() * 128, rnd() * 128, 4 + rnd() * 16, 1 + rnd() * 2.5, rnd() < .7 ? "#1a1814" : "#6a665c"); for (let i = 0; i < 6; i++) stain(g, rnd() * 128, rnd() * 128, 10, "rgba(60,70,40,.35)"); grime(g, 128, 128, 600, .2); });
+  T.fOakBark = tex(g => { R(g, 0, 0, 128, 128, "#2e2a22"); for (let i = 0; i < 90; i++) { g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 1 + rnd() * 1.5; const x = rnd() * 128; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + (rnd() - .5) * 14, 40, x + (rnd() - .5) * 14, 90, x + (rnd() - .5) * 10, 128); g.stroke(); } for (let i = 0; i < 10; i++) stain(g, rnd() * 128, 70 + rnd() * 58, 14, "rgba(40,70,25,.55)"); grime(g, 128, 128, 800, .3); });
+  T.fBurnt = tex(g => { R(g, 0, 0, 128, 128, "#121010"); for (let y = 0; y < 128; y += 6 + rnd() * 5) for (let x = 0; x < 128; x += 8 + rnd() * 8) R(g, x, y, 6 + rnd() * 6, 4 + rnd() * 3, rnd() < .5 ? "#1e1a18" : "#0a0808"); for (let i = 0; i < 12; i++) R(g, rnd() * 128, rnd() * 128, 2, 1, "rgba(160,60,20,.5)"); });
+}
+if (typeof FOREST !== "undefined") FOREST.tex.push(buildForestTreeTex);
+function forestTree(v, x, z, h0, seed) {
+  const g = F?.grid, cx = Math.floor(x), cz = Math.floor(z); let near = !g || g[cz]?.[cx] === ".";
+  for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (g[cz + dy]?.[cx + dx] === ".") { near = true; break; }
+  const r1 = h32(cx * 31 + 7, cz * 17 + 3, seed + 11), r2 = h32(cx + 101, cz + 57, seed + 3), r3 = h32(Math.floor(x * 9), Math.floor(z * 9), 77);
+  const ang = r3 * 6.283, X = XF(x, 0, z, Math.cos(ang), Math.sin(ang)), H = h0 * 1.45 * (.78 + r2 * .5);
+  const C = (ox, oz, y0, y1, a, b, n, m, cap) => pcyl(v, X, ox, oz, y0, y1, a, b, n, m, cap || null);
+  // đoạn thân/cành nghiêng: gốc (bx,by,bz), hướng yaw, độ nghiêng tilt, dài L → trả về điểm ngọn
+  const Seg = (bx, by, bz, yaw, tilt, L, a, b, m) => { const Y = XF(bx, by, bz, Math.cos(yaw), Math.sin(yaw), 1), Q = XL(Y, 0, 0, 0, tilt), Z = { p: (p, q, r) => X.p(...Q.p(p, q, r)), n: (p, q, r) => X.n(...Q.n(p, q, r)) };
+    pcyl(v, Z, 0, 0, 0, L, a, b, 5, m, null); const y1 = L * Math.cos(tilt), z1 = L * Math.sin(tilt); return [bx - z1 * Math.sin(yaw), by + y1, bz + z1 * Math.cos(yaw)]; }, Sp = (ox, y, oz, r, n, m, sy) => psphere(v, X, ox, y, oz, r, n, m, sy);
+  const bark = T.bark || T.darkwood, ndl = T.needles || T.leafT, dw = T.deadwood || T.darkwood;
+  // vùng: bắc nhiều bạch dương/sồi, tây nhiều vân sam, đông nam ẩm có liễu & cây vặn vẹo
+  const zn = Math.sin(x * .09 + 1) + Math.cos(z * .08), dead = seed >= 7 && (g?.[cz]?.[cx] !== "#" || h32(cx, cz, 91) < .3);
+  let sp; if (dead) sp = r1 < .45 ? 7 : r1 < .75 ? 8 : 9;
+  else { const w = [[0, 3], [1, 2 + (x < 30 ? 2 : 0)], [2, 1.2], [3, 1.6 + (zn > .6 ? 1.5 : 0)], [4, 1.3 + (z < 25 ? 1.5 : 0)], [5, .9 + (zn < -.6 ? 1.2 : 0)], [6, .5 + (zn < -.8 ? 1.4 : 0)]]; let tot = w.reduce((a, b) => a + b[1], 0), k = r1 * tot; sp = 0; for (const [i, wt] of w) { if ((k -= wt) <= 0) { sp = i; break; } } }
+  if (!near) {   // cây ở sâu trong rừng: dáng đơn giản cho nhẹ máy, vẫn đủ kiểu bóng
+    if (sp === 3 || sp === 4 || sp === 5) { C(0, 0, 0, H * .55, .16, .1, 4, sp === 4 ? T.fBirch : T.fOakBark); Sp(0, H * .62, 0, H * .22, 2, sp === 3 ? T.fLeafO : sp === 4 ? T.fLeafY : T.fLeafA, .8); }
+    else if (dead) C(0, 0, 0, H * (sp === 8 ? .5 : .9), .15, .05, 4, sp === 8 ? T.fBurnt : dw);
+    else { C(0, 0, 0, H * .4, .14, .1, 4, bark); const nd = sp === 1 ? T.fNeedleB : ndl, rr = sp === 1 ? 1.1 : 1.6; C(0, 0, H * .25, H * .7, rr, rr * .45, 5, nd); C(0, 0, H * .6, H, rr * .7, 0, 5, nd); }
+    return;
+  }
+  switch (sp) {
+    case 0: { // thông
+      const r = .17 + r2 * .06; C(0, 0, 0, H, r * 1.4, r * .4, 7, bark); const n = 4 + (r2 > .5), base = 1.3 + r1 * .8;
+      for (let i = 0; i < n; i++) { const y0 = base + i * (H - base - 1.1) / n, rr = (1.8 - i * .3) * (.85 + r3 * .3); C(0, 0, y0, y0 + 2.3 - i * .2, rr, 0, 7, ndl, i ? null : ndl); } break; }
+    case 1: { // vân sam xanh xám: thon, tán chạm gần đất
+      C(0, 0, 0, H, .2, .06, 6, bark); const n = 7; for (let i = 0; i < n; i++) { const y0 = .95 + i * (H - 1.9) / n, rr = 1.25 * (1 - i / (n + .5)) + .15; C(0, 0, y0, y0 + 1.5, rr, 0, 7, T.fNeedleB, i ? null : T.fNeedleB); } break; }
+    case 2: { // bách: cột lá đen cao vút
+      C(0, 0, 0, H * .3, .14, .1, 5, bark); Sp(0, H * .58, 0, .85 + r2 * .25, 3, ndl, (H * .58 - 1) / (.85 + r2 * .25)); Sp(.25, H * .45, .15, .6, 3, T.fLeafO, 1.6); break; }
+    case 3: { // sồi già: thân to, cành xòe, tán tròn — có cây đang ngả lá đỏ úa
+      const tr = .34 + r2 * .12, tH = H * .42, lf = r1 > .6 ? T.fLeafA : T.fLeafO; C(0, 0, 0, tH, tr * 1.35, tr, 8, T.fOakBark);
+      for (let i = 0; i < 4; i++) { const a = i * 1.57 + r3, L = H * .28, e = Seg(0, tH * .8, 0, a, .8, L, tr * .55, tr * .22, T.fOakBark); Sp(e[0], e[1] + .3, e[2], 1.2 + r2 * .5, 3, lf, .72); }
+      Sp(0, tH + H * .3, 0, 1.9 + r1 * .5, 4, lf, .7); break; }
+    case 4: { // bạch dương: vài thân trắng mảnh mọc chung gốc
+      const n = 2 + (r2 > .4) + (r2 > .85); for (let i = 0; i < n; i++) { const a = i * 2.1 + r3, hh = H * (1 - i * .12), e = i ? Seg(Math.cos(a) * .15, 0, Math.sin(a) * .15, a, .12, hh, .1, .05, T.fBirch) : (C(0, 0, 0, hh, .11, .05, 6, T.fBirch), [0, hh, 0]);
+        Sp(e[0], e[1] * .8, e[2], .9 + r1 * .3, 3, T.fLeafY, 1.4); Sp(e[0] + .3, e[1] * .62, e[2] - .2, .7, 3, T.fLeafY, 1.1); } break; }
+    case 5: { // cây vặn vẹo: thân cong gãy khúc, tán thưa
+      let e = [0, 0, 0]; const L = H * .72 / 4; for (let i = 0; i < 4; i++) e = Seg(e[0], e[1], e[2], r3 * 6 + i * 2.3, .3 + i * .1, L, .27 - i * .05, .22 - i * .05, T.fOakBark);
+      Sp(e[0], e[1] + .3, e[2], 1.1 + r2 * .4, 3, T.fLeafO, .6); Sp(e[0] - .9, e[1] - .5, e[2] + .5, .8, 3, T.fLeafA, .6); break; }
+    case 6: { // liễu rủ bên chỗ ẩm
+      const tH = H * .45; C(0, 0, 0, tH, .3, .2, 7, T.fOakBark); Sp(0, tH + .6, 0, 2.1, 4, T.fWillow, .55);
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + r3, rr = 1.75 + (i % 3) * .15, ox = Math.cos(a) * rr, oz = Math.sin(a) * rr, b = .5 + h32(i, cx, cz) * .9, w = .28;
+        lq(v, X, [[ox - Math.sin(a) * w, tH + .7, oz + Math.cos(a) * w, 0, 0], [ox + Math.sin(a) * w, tH + .7, oz - Math.cos(a) * w, 1, 0], [ox * 1.08 + Math.sin(a) * w * .5, b, oz * 1.08 - Math.cos(a) * w * .5, 1, 1], [ox * 1.08 - Math.sin(a) * w * .5, b, oz * 1.08 + Math.cos(a) * w * .5, 0, 1]], [Math.cos(a), 0, Math.sin(a)], T.fWillow); } break; }
+    case 7: { // cây chết khô (cành trơ)
+      C(0, 0, 0, H, .2, .05, 7, dw); for (let i = 0; i < 6; i++) { const y = 1.5 + i * (H - 2.4) / 6, a = seed * 1.7 + i * 2.1 + r3, L = 1.5 - i * .17, B = XF(x, 0, z, Math.cos(a), Math.sin(a)); pbox(v, B, 0, y, -.035, L, y + .07, .035, dw); pbox(v, B, L * .6, y, -.03, L * .62 + .06, y + .6, .03, dw); } break; }
+    case 8: { // cây bị sét đánh cháy đen, gãy ngang thân
+      const hh = H * (.3 + r2 * .25); C(0, 0, 0, hh, .32, .22, 7, T.fBurnt); for (let i = 0; i < 5; i++) { const a = i * 1.26 + r3; C(Math.cos(a) * .18, Math.sin(a) * .18, hh, hh + .3 + h32(i, cx, 4) * .6, .07, 0, 4, T.fBurnt); }
+      const B = XL(X, .6, .2, 0, 0, 1.35); pcyl(v, B, .6, 0, .2, .2 + H * .45, .2, .12, 6, T.fBurnt, null); break; }
+    default: { // cây chết nghiêng, rễ trồi
+      const e = Seg(0, 0, 0, r3 * 6, .22, H * .85, .22, .06, dw); for (let i = 0; i < 5; i++) Seg(0, .15, 0, i * 1.26 + r3, 1.2, .9, .09, .02, dw);
+      for (let i = 0; i < 3; i++) { const t = .5 + i * .15; Seg(e[0] * t, e[1] * t, e[2] * t, r3 * 5 + i * 2.4, 1.1, 1.2 - i * .25, .06, .02, dw); } }
+  }
+}
+treeAt = (o => function (v, x, z, h, seed) { if (MAPID !== "forest") return o(v, x, z, h, seed); forestTree(v, x, z, h, seed); if (F?.outdoor && F.grid?.[Math.floor(z)]?.[Math.floor(x)] === "#") { const k = h32(Math.floor(x), Math.floor(z), 41); if (k < .62) forestTree(v, Math.floor(x) + .15 + k * 1.1, Math.floor(z) + .85 - k * .9, h * (.75 + k * .4), Math.floor(k * 1000) % 7); } })(treeAt);
+// trồng thêm cây dày trong các khoảng trống (không lấn lối mòn, không che đồ vật / nhiệm vụ)
+function forestDense(f) {
+  const W = f.w, keep = f.sprites.filter(s => s.act || s.kind || s.solid || /^sc_f/.test(s.k || "")).map(s => [s.x, s.y, s.act || s.kind ? 2 : 1.25]);
+  const nearPath = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (Math.floor(y) + dy) * W + Math.floor(x) + dx; if (f.path.has(k) && Math.hypot(Math.floor(x) + dx + .5 - x, Math.floor(y) + dy + .5 - y) < 1.25) return true; } return false; };
+  let n = 0; for (let i = 0; i < 4000 && n < 230; i++) {
+    const x = 2.5 + Math.random() * (W - 5), y = 2.5 + Math.random() * (f.h - 5), cx = Math.floor(x), cy = Math.floor(y), k = cy * W + cx;
+    if (f.grid[cy]?.[cx] !== "." || f.room[k] || f.path.has(k) || nearPath(x, y) || f.floorT?.[k] === T.cemWater) continue;
+    if (Math.hypot(x - 28, y - 50) < 6 || Math.hypot(x - 28, y - 28) < 6 || Math.hypot(x - 46, y - 63) < 3.5) continue;
+    if (keep.some(([a, b, d]) => Math.hypot(a - x, b - y) < d)) continue;
+    const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => f.grid[cy + dy]?.[cx + dx] === ".").length; if (open < 2 && Math.random() < .5) continue;
+    f.sprites.push({ x, y, k: Math.random() < .86 ? "tree" : "dead", solid: .3, seed: Math.floor(Math.random() * 7) + (Math.random() < .14 ? 7 : 0), noSolidify: 1 }); keep.push([x, y, 1.2]); n++;
+  }
+  for (let i = 0; i < 90; i++) { const x = 2.5 + Math.random() * (W - 5), y = 2.5 + Math.random() * (f.h - 5), cx = Math.floor(x), cy = Math.floor(y), k = cy * W + cx;   // bụi rậm thấp lấp chân cây
+    if (f.grid[cy]?.[cx] === "." && !f.room[k] && !f.path.has(k) && !keep.some(([a, b, d]) => Math.hypot(a - x, b - y) < Math.min(d, 1))) f.sprites.push({ x, y, k: "sc_fbush", seed: Math.random(), rot: Math.random() * 6.28, noSolidify: 1 }); }
+}
+FOREST.build = (o => function () { const f = o(); try { forestDense(f); } catch (e) { console.warn(e); } return f; })(FOREST.build);
+schoolModel = (o => function (v, s) {
+  if (s.k !== "sc_fbush") return o(v, s);
+  const X = XF(s.x, 0, s.y, Math.cos(s.rot || 0), Math.sin(s.rot || 0)), sd = s.seed || .5, m = sd < .5 ? T.fLeafO : sd < .8 ? T.fWillow : T.fLeafA;
+  for (let i = 0; i < 3; i++) { const a = i * 2.1, r = .3 + sd * .25; psphere(v, X, Math.cos(a) * r * .8, r * .55, Math.sin(a) * r * .8, r, 3, m || T.needles, .65); }
+})(schoolModel);
+
+// ===== bản 80: đọc thư / nhập mã xong là điều khiển góc nhìn lại ngay, không phải nhấp chuột =====
+function relockView() {
+  if (!S.started || S.paused || S.ending || (typeof SCP !== "undefined" && SCP.open) || document.pointerLockElement === cv || !cv.requestPointerLock) return;
+  try { const p = cv.requestPointerLock(); p?.catch?.(() => {}); } catch (e) {}
+}
+for (const ev of ["keydown", "mousedown", "click"]) document.addEventListener(ev, e => { if (ev === "keydown" && e.key === "Escape") return; setTimeout(relockView, 0); }, true);
+showNote = (o => function (html, after) { o(html, after); const n = $("note"), c = n.onclick; if (c) n.onclick = () => { c(); setTimeout(relockView, 0); }; })(showNote);
 </script>
 </body>
 </html>
