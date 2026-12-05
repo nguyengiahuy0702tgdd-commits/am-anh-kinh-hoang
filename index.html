@@ -1402,8 +1402,9 @@ void main(){
   for (int i = 0; i < 10; i++) { if (i >= uNL) break;
     vec3 lv = uLP[i].xyz - vPos; float dd = length(lv); vec3 l = lv / dd;
     col += (dif * (max(dot(N, l), 0.) * .85 + .15) + (pb ? ggx(N, V, l, F0, rgh) : vec3(0.))) * uLC[i].rgb * (uLP[i].w / (1. + uLC[i].a * dd * dd)) * foc; }
-  if (!pb) col += pow(texture(uEm, vec3(uv, vL)).rgb, vec3(2.2)) * 1.8 * mix(1., foc, .5);
-  col = mix(uFogC, col, exp(-d * d * uFog));
+  vec3 emc = pb ? vec3(0.) : pow(texture(uEm, vec3(uv, vL)).rgb, vec3(2.2)) * 1.8 * mix(1., foc, .5);
+  float ffg = exp(-d * d * uFog);
+  col = mix(uFogC, col, ffg) + emc * max(ffg, .6);   // bản 95: vật tự phát sáng (trời sao, trăng, đèn xa) vẫn le lói xuyên sương
   col = col / (1. + col * mix(.55, 1.15, uDay));   // ban ngày: nén vùng sáng, không cháy trắng
   o = vec4(pow(col, vec3(1. / 2.2)), 1.);
 }`;
@@ -2831,7 +2832,7 @@ function buildColumn(v, f, x, y) {
 function buildFloorMesh(f) {
   const v = [], prevF = F; F = f; f.blocks = []; const done = new Set();
   for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
-    const cell = f.grid[y][x];
+    let cell = f.grid[y][x]; if (cell === "Ð" && f.g3Doors) cell = ".";   // cửa 3D: ô cửa vẽ như sàn, cánh cửa do mô hình vẽ
     if (f.outdoor && cell === "#") {
       quad(v, [[x, 0, y, 0, 0], [x + 1, 0, y, 1, 0], [x + 1, 0, y + 1, 1, 1], [x, 0, y + 1, 0, 1]], [0, 1, 0], LAYER.get(f.floorT[y * f.w + x]));
       if (f.edge === "fence") {
@@ -2849,19 +2850,27 @@ function buildFloorMesh(f) {
       if ((hsh % 100) < (near ? 88 : 20)) treeAt(v, x + .2 + (hsh % 13) / 22, y + .2 + (hsh % 7) / 12, 3.8 + (hsh % 9) * .35, hsh % 11);
       continue;
     }
+    if (!f.outdoor && cell !== "." && T.skyN) {   // bản 94: ô tường/cột sát sân lộ thiên cũng phủ trời → bầu trời liền một khuôn, không thủng lỗ đen
+      let sh = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c2 = f.grid[y + dy]?.[x + dx]; if (c2 !== "." && c2 !== "Ð") continue; const nr = f.room[(y + dy) * f.w + x + dx]; if (!nr) continue; sh = Math.max(sh, nr.sky ? (nr.skyTop || (nr.h ?? WH) + 1.6) : (nr.skyTop || 0)); }
+      if (sh) { const P = 8, u = x % P / P, w = (y % P) / P, d = 1 / P; quad(v, [[x, sh, y, u, w], [x + 1, sh, y, u + d, w], [x + 1, sh, y + 1, u + d, w + d], [x, sh, y + 1, u, w + d]], [0, -1, 0], LAYER.get(T.skyN)); }
+    }
     if (cell === "I") { buildColumn(v, f, x, y); continue; }
     if (cell !== ".") continue;
     const h = hOf(f, x, y), rm = f.room[y * f.w + x];
-    quad(v, [[x, 0, y, 0, 0], [x + 1, 0, y, 1, 0], [x + 1, 0, y + 1, 1, 1], [x, 0, y + 1, 0, 1]], [0, 1, 0], LAYER.get(f.floorT[y * f.w + x]));
-    if (!f.outdoor || rm?.roof) quad(v, [[x, h, y, 0, 0], [x + 1, h, y, 1, 0], [x + 1, h, y + 1, 1, 1], [x, h, y + 1, 0, 1]], [0, -1, 0], LAYER.get(rm?.ceil || f.ceil));
+    if (f.lake && f.lake.cells.has(y * f.w + x)) pondCell(v, f, x, y); else quad(v, [[x, 0, y, 0, 0], [x + 1, 0, y, 1, 0], [x + 1, 0, y + 1, 1, 1], [x, 0, y + 1, 0, 1]], [0, 1, 0], LAYER.get(f.floorT[y * f.w + x]));
+    const skyH = rm?.sky ? (rm.skyTop || h + 1.6) : 0;
+    if (rm?.sky) { const sh = skyH, st = T.skyN || f.ceil, P = 8, u = x % P / P, w = (y % P) / P, d = 1 / P; quad(v, [[x, sh, y, u, w], [x + 1, sh, y, u + d, w], [x + 1, sh, y + 1, u + d, w + d], [x, sh, y + 1, u, w + d]], [0, -1, 0], LAYER.get(st)); }   // sân trong / vườn: lộ thiên, nhìn lên thấy trời
+    else if (!f.outdoor || rm?.roof) quad(v, [[x, h, y, 0, 0], [x + 1, h, y, 1, 0], [x + 1, h, y + 1, 1, 1], [x, h, y + 1, 0, 1]], [0, -1, 0], LAYER.get(rm?.ceil || f.ceil));
+    if (rm?.sky && f.cloudY && T.cloudCut) { const cy = f.cloudY, P = 8, u = (x * 3 % P) / P, w = (y * 5 % P) / P, d = 1.5 / P; quad(v, [[x, cy, y, u, w], [x + 1, cy, y, u + d, w], [x + 1, cy, y + 1, u + d, w + d], [x, cy, y + 1, u, w + d]], [0, -1, 0], LAYER.get(T.cloudCut)); }
+    if (rm?.skyTop && !rm.sky && T.skyN) { const sh = rm.skyTop, P = 8, u = x % P / P, w = (y % P) / P, d = 1 / P; quad(v, [[x, sh, y, u, w], [x + 1, sh, y, u + d, w], [x + 1, sh, y + 1, u + d, w + d], [x, sh, y + 1, u, w + d]], [0, -1, 0], LAYER.get(T.skyN)); }   // bầu trời phía trên mái hành lang quanh vườn
     for (const [nx, ny] of [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]]) {
-      const c = f.grid[ny]?.[nx] ?? "#"; if (c === "I" || (f.outdoor && c === "#")) continue;
+      let c = f.grid[ny]?.[nx] ?? "#"; if (c === "Ð" && f.g3Doors) c = "."; if (c === "I" || (f.outdoor && c === "#")) continue;
       const fx = x - nx, fz = y - ny, X = XF(nx + .5 + fx * .5, 0, ny + .5 + fz * .5, fz, -fx), key = ny * f.w + nx;
       const roomWall = wallTexAt("#", x, y, nx, ny);
       if (c === ".") {   // chênh lệch chiều cao trần giữa hai ô (khung trên cửa, vòm)
-        const hn = hOf(f, nx, ny); if (!(f.outdoor && !rm?.roof) && hn < h - .01) wallFace(v, X, hn, h, roomWall); continue;
+        const hn = hOf(f, nx, ny), nr = f.room[ny * f.w + nx], top = skyH && !nr?.sky ? skyH : h, ntop = nr?.sky ? (nr.skyTop || hn + 1.6) : (nr?.skyTop || hn); if (!(f.outdoor && !rm?.roof) && Math.max(hn, skyH ? ntop : hn) < top - .01) wallFace(v, X, skyH ? ntop : hn, top, roomWall); continue;
       }
-      const fh = f.outdoor && !rm?.roof ? (f.charH?.[c] ?? WH) : h;
+      const fh = f.outdoor && !rm?.roof ? (f.charH?.[c] ?? WH) : (skyH || h);
       if (c in STAIRS) {
         if (fh > WH + .01) wallFace(v, X, WH, fh, roomWall);
         if (done.has(key)) continue; done.add(key);
@@ -2869,7 +2878,7 @@ function buildFloorMesh(f) {
         buildStairs(v, X, STAIRS[c], !same(-1), !same(1), roomWall, f, nx, ny); continue;
       }
       const isProp = c in PROP_DEPTH, faceTex = isProp ? roomWall : wallTexAt(c, x, y, nx, ny);
-      if (c === "w" && winView(v, f, X, x, y, nx, ny, fh, roomWall)) {} else if (!(f.outdoor && c === "k")) wallFace(v, X, 0, fh, faceTex, STRETCH.has(c));
+      if (c === "w" && winView(v, f, X, x, y, nx, ny, fh, roomWall)) {} else if (!(f.outdoor && c === "k") && !(c === "k" && f.niceGate)) wallFace(v, X, 0, fh, faceTex, STRETCH.has(c));
       if (c === "#" || c === "w") wallTrim(v, X, fh, f);
       const dk = isProp && isDoorChar(c) ? key + "_" + fx + "_" + fz : key;   // cửa: dựng ở CẢ HAI phía, không chỉ một mặt
       if (isProp && !done.has(dk)) {
@@ -3365,9 +3374,10 @@ function humanoid(v, X, o, a = {}) {
   const H0 = XL(B, 0, 1.52 + nk, 0, a.headAx || 0, a.headAz || 0), H = nk ? { p: (x, y, z) => H0.p(x, y + nk, z), n: H0.n } : H0;
   if (o.mask) { psphere(v, H, 0, 1.67, .01, .135, 12, o.mask, 1.12); pcyl(v, H, 0, .01, 1.53, 1.6, .1, .095, 10, T.rope || T.dark, T.rope || T.dark); }
   else {
-    psphere(v, H, 0, 1.64, .012, .112, 14, o.face, 1.18);
+    const HS = o.head ? XSp(H, 0, 1.64, .012, o.head[0], o.head[1], o.head[2]) : H;   // bản 96: hình đầu riêng từng con ma
+    psphere(v, HS, 0, 1.64, .012, .112, 14, o.face, 1.18);
     if (o.hair) {
-      psphere(v, H, 0, 1.69, -.024, .118, 12, o.hair, 1.02);
+      psphere(v, HS, 0, 1.69, -.024, .118, 12, o.hair, 1.02);
       if (o.hairLen === "long") pcyl(v, H, 0, -.035, 1.18, 1.71, .175, .118, 14, o.hair, o.hair, Math.PI * .6, Math.PI * 1.4);
       if (o.hairLen === "bun") psphere(v, H, 0, 1.76, -.1, .066, 9, o.hair);
       if (o.faceHair) for (const x of [-.075, -.04, -.01, .025, .06]) pbox(v, XL(H, x, 1.74, .12, Math.sin(t * 1.6 + x * 30) * .04), x - .016, 1.34 + Math.abs(x) * 1.6, .108, x + .016, 1.74, .126, o.hair);
@@ -3401,7 +3411,7 @@ Object.assign(FACE_H, { house: 1.64 * .37 + .05, forest: 1.64 * 1.16 * .5, castl
 function ghostModel(v, g) {
   const lk = facing(Math.atan2(player.y - g.y, player.x - g.x)), chase = g.scare || (CHASING && Math.hypot(g.x - player.x, g.y - player.y) < D.range);
   const X = XF(g.x + (Math.random() - .5) * .006, (g.yo || 0) + .05 + Math.sin(t * 2.2 + g.x) * .03, g.y, lk.c, lk.s, HUM_K.house);
-  humanoid(v, X, { skin: T.skin, face: T.ghostFace, top: T.dress, bottom: T.skin, shoe: T.skin, hair: T.hair, hairLen: "long", faceHair: true, skirt: { m: T.dress, y0: .3, r: .34 }, slim: .85, claws: true },
+  humanoid(v, X, { skin: T.skin, face: T.nunFace || T.ghostFace, top: T.nunHabit || T.dress, bottom: T.nunHabit || T.skin, shoe: T.nunHabit || T.skin, hair: T.nunHabit || T.hair, hairLen: "long", skirt: { m: T.nunHabit || T.dress, y0: .15, r: .36 }, slim: .85, claws: true },
     { armL: chase ? -1.4 + Math.sin(t * 9) * .12 : Math.sin(t * 1.4) * .08, armR: chase ? -1.35 + Math.sin(t * 9 + 1) * .12 : Math.sin(t * 1.4 + 2) * .08, knee: .25, headAx: chase ? .3 : .15, headAz: twitch(g), hunch: chase ? .12 : .03 });
 }
 // Ma Rừng: gầy, cao vừa người, tay dài, gạc cây trên đầu
@@ -3609,6 +3619,7 @@ function renderView(vx, vw, dt, cam) {
   const lights = pool.map((L, k) => ({ L, d: Math.hypot(L.x - ex, L.y - ez) - (L.i > 1 ? 1.5 : 0),
     q: L._p || cam ? L.i : (flick && L.power ? .15 : 1) * L.i * (L.power ? .95 + Math.random() * .05 : .8 + .2 * Math.sin(t * 11 + k * 3) + Math.random() * .08) }))
     .sort((a, b) => a.d - b.d).slice(0, 10);
+  if (!cam) for (const o of lights) if (o.L._flU > t) o.q *= (Math.sin(t * 37 + o.L.x * 3) > (o.L._flD ?? .1) ? 1.15 : .03) * (Math.random() < .08 ? .1 : 1);   // bản 92: bóng đèn chập chờn
   const LP = new Float32Array(40), LC = new Float32Array(40);
   lights.forEach(({ L, q }, i) => { LP.set([L.x, L.h ?? .3, L.y, q * 1.3], i * 4); LC.set([L.r, L.g, L.b, (L.f || 1.8) * .9], i * 4); });
   let md = minGhostD; if (COOP && !cam) { md = 99; for (const g of ghosts) if (g.floor === F.id && !(g.gone > t) && g.rise !== 0) md = Math.min(md, Math.hypot(g.x - player.x, g.y - player.y)); }
@@ -3632,7 +3643,7 @@ function renderView(vx, vw, dt, cam) {
   gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(P3);
   gl.uniformMatrix4fv(U3.uVP, false, VP); gl.uniform3fv(U3.uCam, eye); gl.uniform3fv(U3.uFlDir, fd); gl.uniform1f(U3.uFl, FLi);
-  gl.uniform1f(U3.uAmb, F.amb * (S.power && F.id !== "b1" ? 1.4 : 1) * .55 * (cam ? 1.6 : 1) + (cam ? 0 : WX.flash * (F.outdoor ? 1.4 : .3))); gl.uniform1f(U3.uFog, F.outdoor ? (F.fogD || .0042) : .012); gl.uniform3fv(U3.uFogC, F.outdoor ? (F.fogC || FOG_FOREST) : [0, 0, 0]);
+  gl.uniform1f(U3.uAmb, F.amb * (S.power && F.id !== "b1" ? 1.4 : 1) * .55 * (cam ? 1.6 : 1) + (window.POND_AMB || 0) + (cam ? 0 : WX.flash * (F.outdoor ? 1.4 : .3))); gl.uniform1f(U3.uFog, F.outdoor ? (F.fogD || .0042) : .012); gl.uniform3fv(U3.uFogC, F.outdoor ? (F.fogC || FOG_FOREST) : [0, 0, 0]);
   gl.uniform3fv(U3.uMoonDir, moonDir()); gl.uniform3fv(U3.uMoonC, F.outdoor ? (F.moonC || [.05, .06, .09]).map(q => q * (cam ? 1.5 : 1) * (1 + (cam ? 0 : WX.flash * 22))) : [0, 0, 0]); gl.uniform1f(U3.uSky, LAYER.get(F.sky || T.sky) ?? -9); gl.uniform1i(U3.uNL, lights.length);
   gl.uniform4fv(U3.uLP, LP); gl.uniform4fv(U3.uLC, LC); gl.uniform1f(U3.uPOM, SET.quality === "nhanh" ? 0 : 1); gl.uniform1f(U3.uT, t % 1000); gl.uniform1i(U3.uNW, WIND.length); if (WIND.length) gl.uniform3fv(U3.uWL, new Float32Array(WIND.flat().concat(Array(36 - WIND.length * 3).fill(0))));
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, texArr); gl.uniform1i(U3.uTex, 0);
@@ -4184,9 +4195,9 @@ function updatePlayer(dt, C) {
     player.stepT = (player.stepT || 0) - dt; if (player.stepT <= 0 && !player.jy) { noise(.07, 140, run ? .4 : player.crouch ? .1 : .25, .8); player.stepT = run ? .3 : player.crouch ? .7 : .45; }
   }
   if (player.lightOn) player.battery = Math.max(0, player.battery - D.drain * dt);
-  for (const b of F.sprites) if (b.kind === "battery" && !b.taken && Math.hypot(b.x - player.x, b.y - player.y) < .5) { b.taken = true; netSend({ t: "bat", f: F.id, i: F.sprites.indexOf(b) }); buildFloorMesh(F); player.battery = Math.min(100, player.battery + 40); tone(784, 0, .16, .03, "sine"); tone(1175, .07, .22, .022, "sine"); say(`${pname(player)} nhặt được một cục pin. Đèn pin sáng hơn hẳn.`); }
+  for (const b of F.sprites) if (b.kind === "battery" && !b.taken && !b.act && Math.hypot(b.x - player.x, b.y - player.y) < .5) { b.taken = true; netSend({ t: "bat", f: F.id, i: F.sprites.indexOf(b) }); buildFloorMesh(F); player.battery = Math.min(100, player.battery + 40); tone(784, 0, .16, .03, "sine"); tone(1175, .07, .22, .022, "sine"); say(`${pname(player)} nhặt được một cục pin. Đèn pin sáng hơn hẳn.`); }
 }
-const eyeOff = p => (p.jy || 0) - (p.crH || 0) * .3 + (p.shake > 0 ? (Math.random() - .5) * .05 * p.shake : 0);
+const eyeOff = p => (p.jy || 0) - (p.crH || 0) * .3 - (p.pondSink || 0) + (p.shake > 0 ? (Math.random() - .5) * .05 * p.shake : 0);
 addEventListener("keydown", e => {
   if (!S.started || S.paused || S.ending || CUT.on) return;
   if (e.code === "Space") { e.preventDefault(); if (!P1.jy && !P1.hidden && !P1.dead && !P1.crouch && P1.stamina > 8) { P1.vy = 2.6; P1.jy = .001; P1.landed = false; P1.stamina -= 8; noise(.06, 300, .2, .8); } }
@@ -5141,7 +5152,7 @@ function treeAt(v, x, z, h, seed) {
 const VIEW_Y = { t2: -2.3, b1: 1.1, c2: -6 };
 function winView(v, f, X, x, y, nx, ny, fh, roomWall) {
   if (f.outdoor || fh < .95 || !T.r_view) return false;
-  const dx = nx - x, dy = ny - y, sx = -dy, sy = dx, out = (cx, cy) => { const c = f.grid[cy]?.[cx]; return c === undefined || c === "#" || c === "w"; };
+  const dx = nx - x, dy = ny - y, sx = -dy, sy = dx, out = (cx, cy) => { const c = f.grid[cy]?.[cx]; return c === undefined || (c !== "." && c !== "Ð" && c !== "I" && !(c in STAIRS) && f.room[cy * f.w + cx] == null); };
   for (let l = -2; l <= 2; l++) if (l && !out(nx + sx * l, ny + sy * l)) return false;
   let D = 0; for (let k = 1; k <= 7; k++) { let ok = true; for (let l = -2; l <= 2; l++) if (!out(nx + dx * k + sx * l, ny + dy * k + sy * l)) ok = false; if (!ok) break; D = k; }
   if (D < 2) return false;
@@ -6673,7 +6684,7 @@ function hTube(f, x, y, emerg = true) {
 }
 // ---- Bố cục mới (bản 79): tách khu phía bắc và khu phía nam bằng một VƯỜN TRONG lộ thiên (tầng 1) —
 //      tầng 2 nối hai khu bằng những CẦU KÍNH bắc ngang khoảng trống, nhìn xuống vườn ----
-const HSH = 8;
+const HSH = 16;   // bản 91: dải giữa đủ rộng cho vườn tròn + hành lang vòng + căng tin + nhà nguyện
 function hospGarden(a, b) {
   for (const f of [a, b]) {
     const W = f.w, H0 = f.h, H = H0 + HSH, Y0 = 18, grid = [...Array(H)].map(() => Array(W).fill("#")), room = new Array(W * H).fill(null), over = {};
@@ -6683,16 +6694,27 @@ function hospGarden(a, b) {
     const doors = []; for (let x = 1; x < W - 1; x++) if (f.grid[17][x] === "." && f.grid[16][x] === "." ) doors.push(x);
     Object.assign(f, { h: H, grid, room, over });
     f.remap = (x, y) => [x, y >= Y0 - .5 ? y + HSH : y]; f.remapTravel = 1;
-    if (f === a) {   // vườn trong lộ thiên
-      for (let y = Y0; y < Y0 + HSH - 1; y++) for (let x = 2; x <= W - 3; x++) { grid[y][x] = "."; room[y * W + x] = { wall: [T.hWall, T.hWallB], floor: T.grass || T.hLino, h: 4.2, ceil: T.cSky || T.hCeil }; }
-      for (const x of doors) { grid[Y0 + HSH - 1][x] = "."; room[(Y0 + HSH - 1) * W + x] = { wall: [T.hWall, T.hWallB], floor: T.hLinoC, h: 1.45 }; for (let y = Y0; y < Y0 + HSH - 1; y++) over[y * W + x] = T.hTileF; }
-      for (let x = 4; x < W - 4; x += 5) if (!doors.some(d => Math.abs(d - x) < 2) && grid[Y0 + HSH - 1][x] === "#") grid[Y0 + HSH - 1][x] = "w";
-      const K = (x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o });
-      for (let x = 5; x < W - 4; x += 7) { const tx = x + (Math.random() - .5); if (!doors.some(d => Math.abs(d + .5 - tx) < 1.6)) K(tx, Y0 + 2 + Math.random() * 3, "sc_ctree", { solid: .4, seed: Math.random() }); }
-      for (let x = 8; x < W - 6; x += 9) if (!doors.some(d => Math.abs(d + .5 - x) < 1.5)) K(x, Y0 + 5.6, "sc_cbench", { rot: Math.PI, solid: .35 });
-      K(32, Y0 + 3.5, "sc_cstatue", { solid: .45 }); RP(f, 44.5, Y0 + 2, "r_wheelchair", 2.1); RP(f, 16.5, Y0 + 4.5, "r_gurney", .5);
-      for (let x = 6; x < W - 4; x += 10) f.lights.push({ x, y: Y0 + 3, h: 3.2, i: .7, r: .55, g: .68, b: 1, f: .2 });
-      f.labels.push(["Vườn bệnh viện", 31, Y0 + 3, 20]);
+    if (f === a) {   // bản 91: VƯỜN TRÒN lộ thiên giữa sân trong, có hành lang vòng mái che, căng tin phía tây, nhà nguyện phía đông
+      const Y1 = Y0 + HSH - 1, CX = 31.5, CY = Y0 + 7.5, R = 6.1, K = (x, y, k, o = {}) => f.sprites.push({ x, y, k, ...o });
+      const roofed = { wall: [T.hWall, T.hWallB], floor: [T.hTileF, T.hTileFB], h: 1.55, skyTop: 4.2 }, garden = { wall: [T.hWall, T.hWallB], floor: T.grass || T.hLino, h: 1.55, ceil: T.hCeil, skyTop: 4.2 };
+      const canteen = { wall: [T.hTileW, T.hTileWB], floor: [T.hLino, T.hLinoB], h: 1.5, skyTop: 4.2 }, chapel = { wall: [T.hWard, T.hWardB], floor: [T.hTileF, T.hTileFB], h: 2.2, skyTop: 4.2 };
+      const set = (x, y, c, r) => { grid[y][x] = c; room[y * W + x] = c === "." || c === "I" ? r : null; };
+      for (let y = Y0; y < Y1; y++) for (let x = 2; x <= W - 3; x++) set(x, y, ".", roofed);   // nền: hành lang có mái quanh vườn
+      for (let y = Y0; y < Y1; y++) for (let x = 2; x <= W - 3; x++) if (Math.hypot(x + .5 - CX, y + .5 - CY) <= R) set(x, y, ".", garden);   // vườn tròn
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; if (k % 4 === 0) continue; const x = Math.floor(CX + Math.cos(a) * (R + .55)), y = Math.floor(CY + Math.sin(a) * (R + .55)); if (grid[y]?.[x] === ".") set(x, y, "I", roofed); }   // hàng cột tròn
+      const box = (x0, x1, y0, y1, r, doorsAt) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, (y === y0 || y === y1 || x === x0 || x === x1) ? "#" : ".", r); for (const [x, y] of doorsAt) set(x, y, ".", r); };
+      box(2, 21, Y0 + 2, Y1 - 3, canteen, [[11, Y0 + 2], [21, CY | 0], [12, Y1 - 3]]);   // căng tin
+      box(42, W - 3, Y0 + 2, Y1 - 3, chapel, [[51, Y0 + 2], [42, CY | 0]]);   // nhà nguyện
+      for (const x of doors) { grid[Y1][x] = "."; room[Y1 * W + x] = { wall: [T.hWall, T.hWallB], floor: T.hLinoC, h: 1.45 }; }
+      for (let x = 4; x < W - 4; x += 5) if (!doors.some(d => Math.abs(d - x) < 2) && grid[Y1][x] === "#") grid[Y1][x] = "w";
+      for (let y = Y0; y < Y1; y++) for (let x = 2; x <= W - 3; x++) { const d = Math.hypot(x + .5 - CX, y + .5 - CY); if (d > 2.4 && d < 3.3) over[y * W + x] = T.hTileF; if (Math.abs(x + .5 - CX) < .6 && d < R && d > 3.2 || Math.abs(y + .5 - CY) < .6 && d < R && d > 3.2) over[y * W + x] = T.hTileF; }   // lối lát gạch vòng + 4 lối vào
+      K(CX, CY, "sc_cstatue", { solid: .55 });
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; K(CX + Math.cos(a) * 4.3, CY + Math.sin(a) * 4.3, "sc_cbench", { rot: a + Math.PI, solid: .35 }); K(CX + Math.cos(a) * 5.4, CY + Math.sin(a) * 5.4, "sc_ctree", { solid: .4, seed: Math.random() }); }
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + Math.PI / 8; K(CX + Math.cos(a) * 1.9, CY + Math.sin(a) * 1.9, "sc_fbush", { seed: Math.random(), rot: a, noSolidify: 1 }); }
+      RP(f, CX + 3.6, CY - 1.4, "r_wheelchair", 2.1);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; f.lights.push({ x: CX + Math.cos(a) * 3, y: CY + Math.sin(a) * 3, h: 2.6, i: .55, r: .55, g: .68, b: 1, f: .2 }); }
+      f.lights.push({ x: 11.5, y: CY, h: 1.3, i: .6, r: 1, g: .85, b: .6, f: .7 }, { x: 51.5, y: CY, h: 1.9, i: .6, r: 1, g: .55, b: .3, f: .5 });
+      f.labels.push(["Vườn bệnh viện", CX, CY, 20], ["Hành lang vườn", 31.5, Y0 + .8, 6], ["Căng tin", 11.5, CY, 10], ["Nhà nguyện", 51.5, CY, 10]);
     } else {         // cầu kính tầng 2
       for (const x of doors) for (let y = Y0 - 1; y < Y0 + HSH; y++) { grid[y][x] = "."; room[y * W + x] = { wall: [T.hTileW, T.hTileWB], floor: T.hTileF, h: 1.5 };
         for (const sx of [x - 1, x + 1]) if (grid[y][sx] === "#" && !doors.includes(sx) && y >= Y0 && y < Y0 + HSH - 1) grid[y][sx] = "w"; }
@@ -6951,7 +6973,7 @@ function hospModel(v, s) {
     case "r_screen": for (let i = -1; i <= 1; i++) { const Q = Sub(i * .6, 0, i * .35); pbox(v, Q, -.29, .12, -.01, .29, 1.75, .01, T.hScreen); for (const x of [-.3, .29]) pbox(v, Q, x, 0, -.015, x + .015, 1.8, .015, mt); pbox(v, Q, -.3, 1.75, -.015, .3, 1.8, .015, mt); } break;
     case "r_benchRow": { B(-1.05, .38, -.03, 1.05, .42, .03, mt); for (const x of [-.95, .95]) { B(x - .03, 0, -.25, x + .03, .4, -.2, mt); B(x - .03, 0, .2, x + .03, .4, .25, mt); }
       for (let i = 0; i < 4; i++) { const x = -.78 + i * .52; if (rr(i) < .12) continue; B(x - .22, .42, -.22, x + .22, .46, .22, T.r_amber || T.plastic || T.dark); pbox(v, XL(X, x, .46, -.22, -.12), x - .22, .46, -.26, x + .22, .88, -.22, T.r_amber || T.plastic || T.dark); }
-      if (rr(9) < .3) { const Q = Sub(.26, .02, 0, .02, M * .95); humanoid(v, Q, { skin: T.hCorpse, face: T.hFacePat, top: T.hGown, bottom: T.hGown, shoe: T.dark, slim: .8 }, { sit: 1, hunch: .4, headAx: .8, headAz: .4, armL: .1, armR: .2 }); }
+      if (rr(9) < .3) { const Q = Sub(.26, -.04, 0, -.37, M * .95); /* ngồi đúng mặt ghế */ humanoid(v, Q, { skin: T.hCorpse, face: T.hFacePat, top: T.hGown, bottom: T.hGown, shoe: T.dark, slim: .8 }, { sit: 1, hunch: .4, headAx: .8, headAz: .4, armL: .1, armR: .2 }); }
       break; }
     case "r_recDesk": { B(-1.5, 0, -.2, 1.5, 1.1, .2, { all: dw, f: T.hDeskR }); B(-1.55, 1.1, -.25, 1.55, 1.14, .25, T.darkwood); B(-1.5, .72, -.45, 1.5, .76, -.2, dw); B(-1.5, 0, -.45, -1.46, .72, -.2, dw);
       B(-1.0, 1.14, -.1, -.6, 1.15, .15, T.paperSheet); B(-.2, 1.14, -.15, .1, 1.24, .05, T.dark); C(.6, .05, 1.14, 1.2, .05, .06, 8, T.brass || mt); for (let i = 0; i < 5; i++) B(.9 + i * .08, 1.14, -.2 + h32(i, 2) * .1, .96 + i * .08, 1.15, .02, T.paperSheet); B(-.4, .76, -.42, .4, .78, -.25, T.hBloodM); break; }
@@ -7731,7 +7753,9 @@ furnishRooms = (o => function (f) {
     const key = roomKey(s); if (!counts.has(key)) counts.set(key, new Map()); const C = counts.get(key);
     const ok = k => { const lim = RMOUNT.has(k) ? 1 : DUP_OK.test(k) ? 99 : 2; if ((C.get(k) || 0) >= lim) return false; if (!DUP_OK.test(k) && kept.some(q => q.k === k && Math.hypot(q.x - s.x, q.y - s.y) < (RMOUNT.has(k) ? 6 : 3.2))) return false; return true; };
     if (!ok(s.k)) {
-      const alt = s.k.startsWith("r_") ? pool[slot(s)].filter(k => k !== s.k && ok(k) && fits(s.k, k)).sort(() => Math.random() - .5)[0] : null;
+      // bản 91: món thay thế phải thuộc ĐÚNG loại phòng đó (trước đây lấy bừa từ mọi loại phòng → chuồng thú trong căng tin...)
+      const a0 = s.rot ?? 0, rk = roomKind(f, Math.floor(s.x + Math.cos(a0) * .35), Math.floor(s.y + Math.sin(a0) * .35)), own = (cat[rk]?.[slot(s)] || []).map(([k]) => k);
+      const alt = s.k.startsWith("r_") ? own.filter(k => k !== s.k && RMETA[k] && ok(k) && fits(s.k, k)).sort(() => Math.random() - .5)[0] : null;
       if (alt) s.k = alt; else { drop.add(i); for (let j = i + 1; j < f.sprites.length && f.sprites[j].k === "r_col" && f.sprites[j].deco; j++) drop.add(j); continue; }
     }
     C.set(s.k, (C.get(s.k) || 0) + 1); kept.push(s);
@@ -9172,10 +9196,10 @@ computeAim = (o => function () {
 //  · Vũ khí KHÔNG có sẵn trên tay ở bất kỳ độ khó nào — phải tìm ở khu cất vũ khí của map.
 // =====================================================================
 const WPN_CFG = {
-  de:   { dart: 85, club: 25, dur: 8, start: { gun: 0, club: 0, darts: 3 }, ammo: 4, per: 2 },
-  tb:   { dart: 70, club: 18, dur: 5, start: { gun: 0, club: 0, darts: 2 }, ammo: 3, per: 2 },
-  kho:  { dart: 55, club: 12, dur: 4, start: { gun: 0, club: 0, darts: 2 }, ammo: 2, per: 1 },
-  sieu: { dart: 40, club: 8,  dur: 3, start: { gun: 0, club: 0, darts: 1 }, ammo: 1, per: 1 },
+  de:   { dart: 40, club: 20, dur: 8, start: { gun: 0, club: 0, darts: 2 }, ammo: 3, per: 1 },
+  tb:   { dart: 32, club: 15, dur: 5, start: { gun: 0, club: 0, darts: 1 }, ammo: 2, per: 1 },
+  kho:  { dart: 26, club: 10, dur: 4, start: { gun: 0, club: 0, darts: 1 }, ammo: 2, per: 1 },
+  sieu: { dart: 18, club: 7,  dur: 3, start: { gun: 0, club: 0, darts: 1 }, ammo: 1, per: 1 },
 };
 const wCfg = () => WPN_CFG[Object.keys(DIFF).find(k => DIFF[k] === D) || "tb"] || WPN_CFG.tb;
 const WPN = { gun: 0, club: 0, darts: 0, clubHP: 0, cur: "none", cd: 0, placed: null, ui: null };
@@ -9233,13 +9257,13 @@ function wPlace() {
     r.f.sprites.push({ x: p.x, y: p.y, k: "w_darts", rot: Math.random() * 6.28, act: "w_darts", reach: 1.6, wide: .3 }); r.f.lights.push({ x: p.x, y: p.y, h: .25, i: .22, r: .5, g: .9, b: 1, f: .9, w: 1 }); r.f.hasDarts = (r.f.hasDarts || 0) + 1; placedD++; }
   for (; placedD < c.ammo; placedD++) { const p = wSpot(zf, 9, 99, z.x, z.y) || near(); if (!p) break; zf.sprites.push({ x: p.x, y: p.y, k: "w_darts", rot: Math.random() * 6.28, act: "w_darts", reach: 1.6, wide: .3 }); zf.lights.push({ x: p.x, y: p.y, h: .25, i: .22, r: .5, g: .9, b: 1, f: .9, w: 1 }); }
   WPN.zone = z;
-  setTimeout(() => { if (!S.ending) say(`Súng kim gây mê và gậy sắt được cất ở khu: ${z.name}${zf !== F ? ` — ${zf.name}` : ""}. Súng không có sẵn kim — các hộp kim gây mê nằm rải rác ở những phòng khác. Tìm ánh xanh mờ trên sàn.`); }, 6000);
+  setTimeout(() => { if (!S.ending) say(`Súng kim gây mê và gậy bóng chày được cất ở khu: ${z.name}${zf !== F ? ` — ${zf.name}` : ""}. Súng không có sẵn kim — các hộp kim gây mê nằm rải rác ở những phòng khác. Tìm ánh xanh mờ trên sàn.`); }, 6000);
   Object.assign(SPRITE_ACTS, {
     w_gun(s) { s.taken = true; buildFloorMesh(F); WPN.gun = 1; WPN.cur = "gun"; wBeep(); say(WPN.darts ? `Bạn nhặt được SÚNG BẮN KIM GÂY MÊ (${WPN.darts} kim). Chuột trái để bắn — trúng ma là nó ngủ gục ${c.dart} giây.` : `Bạn nhặt được SÚNG BẮN KIM GÂY MÊ — nhưng súng chưa có kim! Đi tìm hộp kim gây mê ở các phòng khác (ánh xanh mờ trên sàn).`); },
-    w_club(s) { s.taken = true; buildFloorMesh(F); WPN.club = 1; WPN.clubHP = c.dur; if (WPN.cur === "none") WPN.cur = "club"; wBeep(); say(`Bạn nhặt được GẬY SẮT (đánh được ${c.dur} lần). Đứng thật sát rồi chuột trái — ma choáng ${c.club} giây. Bấm Q để đổi vũ khí.`); },
-    w_darts(s) { s.taken = true; buildFloorMesh(F); WPN.darts += c.per; wBeep(); say(WPN.gun ? `Hộp kim gây mê: +${c.per} kim (đang có ${WPN.darts}).` : `Hộp kim gây mê: +${c.per} kim. Cần tìm súng bắn kim ở khu ${WPN.zone?.name || "cất vũ khí"} mới bắn được.`); },
+    w_club(s) { s.taken = true; buildFloorMesh(F); WPN.club = 1; WPN.clubHP = c.dur; if (WPN.cur === "none") WPN.cur = "club"; wBeep(); say(`Bạn nhặt được GẬY BÓNG CHÀY (đánh được ${c.dur} lần). Đứng thật sát rồi chuột trái — ma choáng ${c.club} giây. Bấm Q để đổi vũ khí.`); },
+    w_darts(s) { s.taken = true; buildFloorMesh(F); if (WPN.darts >= 3) { s.taken = false; buildFloorMesh(F); return say("Bạn đã mang tối đa 3 kim gây mê, không nhặt thêm được."); } WPN.darts = Math.min(3, WPN.darts + c.per); wBeep(); say(WPN.gun ? `Hộp kim gây mê: +${c.per} kim (đang có ${WPN.darts}).` : `Hộp kim gây mê: +${c.per} kim. Cần tìm súng bắn kim ở khu ${WPN.zone?.name || "cất vũ khí"} mới bắn được.`); },
   });
-  Object.assign(SPRITE_NAMES, { w_gun: "Nhặt súng bắn kim gây mê", w_club: "Nhặt gậy sắt", w_darts: "Nhặt hộp kim gây mê" });
+  Object.assign(SPRITE_NAMES, { w_gun: "Nhặt súng bắn kim gây mê", w_club: "Nhặt gậy bóng chày", w_darts: "Nhặt hộp kim gây mê" });
   try { refreshWalls(); } catch (e) {}
 }
 const wBeep = () => { try { tone(520, 0, .12, .05); tone(780, .08, .18, .04); } catch (e) {} };
@@ -9281,7 +9305,7 @@ function useWeapon() {
     const h = wTarget(1.75, .6);
     if (h) {
       knockOut(h.i, c.club, "club"); WPN.clubHP--; noise(.1, 90, .9, .6); noise(.25, 1400, .4, .8, .02); rumble?.([120], .8);
-      if (WPN.clubHP <= 0) { WPN.club = 0; WPN.cur = WPN.gun ? "gun" : "none"; say(`BỐP! Nó choáng váng ${c.club} giây... nhưng cây gậy cũng gãy đôi rồi.`); }
+      if (WPN.clubHP <= 0) { WPN.club = 0; WPN.cur = WPN.gun ? "gun" : "none"; say(`BỐP! Nó choáng váng ${c.club} giây... nhưng cây gậy cũng gãy làm đôi rồi.`); }
       else say(`BỐP! Nó choáng váng ${c.club} giây — chạy đi! (gậy còn ${WPN.clubHP} lần)`);
     }
   }
@@ -9359,11 +9383,11 @@ function wHud() {
   if (u.cur !== (show ? WPN.cur : "")) { u.cur = show ? WPN.cur : ""; u.view.innerHTML = show ? W_SVG[WPN.cur] : ""; }
   let h = "";
   if (on && (WPN.gun || WPN.club)) {
-    const nm = WPN.cur === "gun" ? "Súng kim gây mê" : WPN.cur === "club" ? "Gậy sắt" : "Tay không";
+    const nm = WPN.cur === "gun" ? "Súng kim gây mê" : WPN.cur === "club" ? "Gậy bóng chày" : "Tay không";
     const pips = Array.from({ length: c.dur }, (_, i) => `<i class="${i < WPN.clubHP ? "" : "off"}"></i>`).join("");
     h = `<div class="name">${nm}</div><div class="help">Chuột trái / G: dùng · Q: đổi · 1 2 3</div>
 <div class="slot ${WPN.gun ? "own" : ""} ${WPN.cur === "gun" ? "sel" : ""}"><span class="key">1</span>${wIco("dart", "ic")}<span class="cnt">${wIco("syringe")}${WPN.darts}</span></div>
-<div class="slot ${WPN.club ? "own" : ""} ${WPN.cur === "club" ? "sel" : ""}"><span class="key">2</span>${wIco("pipe", "ic")}<div class="pips">${WPN.club ? pips : ""}</div></div>`;
+<div class="slot ${WPN.club ? "own" : ""} ${WPN.cur === "club" ? "sel" : ""}"><span class="key">2</span>${wIco("bat", "ic")}<div class="pips">${WPN.club ? pips : ""}</div></div>`;
   }
   if (h !== u.h) { u.h = h; u.box.innerHTML = h; }
   const ko = ghosts.filter(g => g.ko > t && g.floor === F.id).map(g => Math.ceil(g.ko - t));
@@ -12546,9 +12570,99 @@ showNote = (o => function (html, after) { o(html, after); const n = $("note"), c
 // 1) mặt ma: hốc mắt đen sâu, đồng tử đỏ PHÁT SÁNG (thấy được từ xa trong bóng tối), nước mắt đen, miệng há dài, gân nứt
 const HORROR_FACES = { ghostFace: [56, 72, 60], stalkerFace: [54, 74, 58], countessFace: [55, 73, 58], zombieFace: [55, 73, 58], vongFace: [52, 76, 56, "#9fe8ff"], hFaceDoc: [54, 74, 58], hFacePat: [50, 78, 56],
   foeBurnFace: [54, 74, 58, "#ff7a20"], foeButlerFace: [54, 74, 58], foeCampFace: [54, 74, 60, "#dfe8ff"], foeKeeperFace: [54, 74, 60], foeMomFace: [54, 74, 60], foeNurseFace: [54, 74, 60], scBAface: [54, 74, 58], scTUface: [54, 74, 58, "#bfe6ff"] };
-function horrifyFace(tx, [lx, rx, ey, glow = "#ff2a14"]) {
+
+// ===== bản 96: MỖI CON MA MỘT KHUÔN MẶT RIÊNG (trước đây tất cả dùng chung một khuôn: hai hốc đen + miệng há) =====
+const _sock = (g, x, y, rx, ry, a = 1) => { const gr = g.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry) + 3); gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(.7, `rgba(0,0,0,${a * .92})`); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx + 2, ry + 2, 0, 0, 7); g.fill(); };
+const _line = (g, pts, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+const _crack = (g, x, y, n, col, w, sp = 8) => { let px = x, py = y; const pts = [[px, py]]; for (let i = 0; i < n; i++) { px += (Math.random() - .5) * sp; py += Math.random() * sp * .9; pts.push([px, py]); } _line(g, pts, col, w); };
+const FACE_STYLE = {
+  ghostFace(g) {   // cô gái trắng: mắt đen sâu kéo dọc, nước mắt đen chảy xuống cằm, KHÔNG có miệng
+    for (const x of [55, 73]) { _sock(g, x, 62, 6.5, 14); R(g, x - 1.4, 74, 2.8, 40, "#040404"); E(g, x, 112, 2.2, 1.6, "#040404"); }
+    g.strokeStyle = "rgba(30,20,24,.4)"; g.lineWidth = 3; g.beginPath(); g.moveTo(46, 76); g.quadraticCurveTo(52, 96, 64, 106); g.moveTo(82, 76); g.quadraticCurveTo(76, 96, 64, 106); g.stroke();
+    _line(g, [[58, 90], [70, 90]], "rgba(60,50,52,.45)", .8); return [[55, 62, 5], [73, 62, 5]];
+  },
+  stalkerFace(g) {   // sọ người: hốc mắt tròn, lỗ mũi tam giác, hàm răng nhe ngang cả mặt
+    for (const x of [55, 73]) { _sock(g, x, 58, 8, 9); E(g, x, 58, 3, 3, "#200"); }
+    g.fillStyle = "#050505"; g.beginPath(); g.moveTo(64, 66); g.lineTo(60, 77); g.lineTo(68, 77); g.fill();
+    R(g, 46, 82, 36, 12, "#080404"); for (let i = 0; i < 12; i++) { R(g, 46.6 + i * 3, 82.5, 2.3, 5.6, "#ddd5bc"); R(g, 46.6 + i * 3, 89, 2.3, 5, "#c9c0a4"); } _line(g, [[46, 88.6], [82, 88.6]], "#0a0505", 1.3);
+    for (let i = 0; i < 4; i++) _crack(g, 40 + i * 14, 36, 4, "rgba(20,12,8,.7)", .8); return [[55, 58, 4], [73, 58, 4]];
+  },
+  countessFace(g) {   // sứ nứt vỡ, một hốc đen một mắt trợn đỏ, nụ cười rạch đến tận má
+    for (let i = 0; i < 6; i++) _crack(g, 44 + Math.random() * 40, 34 + Math.random() * 10, 6, "rgba(30,10,10,.75)", .9, 10);
+    _sock(g, 56, 58, 8, 9); E(g, 73, 58, 8.5, 6.5, "#f4f1ea"); for (let i = 0; i < 7; i++) _line(g, [[65 + Math.random() * 3, 58], [70 + Math.random() * 6, 52 + Math.random() * 12]], "rgba(190,20,20,.7)", .5); E(g, 73, 58, 3.4, 3.4, "#b00c0c"); E(g, 73, 58, 1.5, 1.5, "#000");
+    g.fillStyle = "#7c0710"; g.beginPath(); g.moveTo(43, 80); g.quadraticCurveTo(64, 112, 85, 80); g.quadraticCurveTo(64, 94, 43, 80); g.fill(); _line(g, [[43, 80], [37, 72]], "#7c0710", 1.6); _line(g, [[85, 80], [91, 72]], "#7c0710", 1.6);
+    for (let i = 0; i < 9; i++) R(g, 49 + i * 3.8, 83 + Math.sin(i / 8 * Math.PI) * 1.6, 2.2, 4.2, "#f0ead8"); drip(g, 52, 90, 20, "#6a0408"); drip(g, 75, 88, 14, "#6a0408"); return [[56, 58, 3], [73, 58, 5]];
+  },
+  zombieFace(g) {   // thối rữa: mắt phải lòi ra lủng lẳng, hàm dưới rụng mất
+    _sock(g, 56, 58, 7, 8); E(g, 56, 58, 2.6, 2.6, "#c8d070"); _sock(g, 73, 58, 8, 9); _line(g, [[73, 62], [78, 70], [81, 80]], "#7a1010", 1.4);
+    E(g, 81, 82, 5.6, 5.6, "#e6e2cf"); for (let i = 0; i < 6; i++) _line(g, [[81, 82], [81 + Math.cos(i) * 5, 82 + Math.sin(i) * 5]], "rgba(180,20,20,.6)", .4); E(g, 81.5, 83, 2.2, 2.2, "#222");
+    for (const [x, y, r] of [[48, 68, 6], [86, 54, 5], [60, 100, 7]]) { E(g, x, y, r, r * .8, "rgba(110,20,22,.75)"); E(g, x, y, r * .5, r * .4, "rgba(60,8,10,.9)"); }
+    R(g, 50, 82, 28, 34, "#060202"); for (let i = 0; i < 7; i++) R(g, 50.6 + i * 3.8, 82, 2.4, 6 + Math.random() * 2, "#c8c0a2"); R(g, 60, 98, 8, 14, "#7a2430"); drip(g, 63, 110, 8, "#400408"); return [[56, 58, 4, "#d8ff70"]];
+  },
+  vongFace(g) {   // vong khăn tang: mắt bị khâu chỉ đen, miệng tròn nhỏ như đang hú
+    for (const x of [55, 73]) { _line(g, [[x - 8, 57], [x, 61], [x + 8, 57]], "#050505", 2.4); for (let i = -3; i <= 3; i++) _line(g, [[x + i * 2.4, 53 + Math.abs(i) * .4], [x + i * 2.4 + .6, 66 - Math.abs(i) * .6]], "#1a1010", .9); drip(g, x + 6, 63, 28, "#2a0606"); }
+    E(g, 64, 90, 5, 8, "#020000"); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; _line(g, [[64 + Math.cos(a) * 5, 90 + Math.sin(a) * 8], [64 + Math.cos(a) * 8.5, 90 + Math.sin(a) * 11.5]], "#1a0a0a", .9); }
+    for (let i = 0; i < 4; i++) _line(g, [[46 + i * 2, 36 + i * 4], [44 + i * 1, 80 + i * 6]], "rgba(10,10,14,.65)", 1.4); return [[55, 59, 3.5, "#9fe8ff"], [73, 59, 3.5, "#9fe8ff"]];
+  },
+  hFaceDoc(g) {   // bác sĩ: khẩu trang xanh dính máu, một mắt lồi to một mắt tí hon, chỉ khâu trán
+    E(g, 55, 55, 10.5, 10.5, "#ebe3d0"); for (let i = 0; i < 9; i++) _line(g, [[55, 55], [55 + Math.cos(i * .7) * 10, 55 + Math.sin(i * .7) * 10]], "rgba(190,20,20,.55)", .5); E(g, 56, 56, 3.3, 3.3, "#0a0000"); E(g, 73, 59, 3.8, 3.8, "#e9e0cc"); E(g, 73, 59, 1.3, 1.3, "#000");
+    g.fillStyle = "#6fa89c"; g.beginPath(); g.moveTo(42, 74); g.lineTo(86, 74); g.lineTo(82, 108); g.lineTo(46, 108); g.fill(); for (let i = 0; i < 4; i++) _line(g, [[44, 80 + i * 7], [84, 80 + i * 7]], "rgba(20,60,50,.45)", .8);
+    for (const [x, y, r] of [[60, 90, 6], [74, 98, 4], [52, 82, 3]]) E(g, x, y, r, r * 1.2, "rgba(120,6,10,.8)"); drip(g, 60, 94, 16, "#5a0408");
+    _line(g, [[44, 40], [84, 40]], "#201010", 1.3); for (let i = 0; i < 9; i++) _line(g, [[46 + i * 4.4, 36], [47 + i * 4.4, 44]], "#201010", 1); return [[56, 56, 6], [73, 59, 3]];
+  },
+  hFacePat(g) {   // bệnh nhân: quấn băng kín, chỉ hở một mắt, miệng rách toạc qua lớp băng
+    for (let i = 0; i < 9; i++) { g.save(); g.translate(64, 76); g.rotate(-.5 + i * .12); R(g, -34, -48 + i * 11, 70, 8, i % 2 ? "#d9d2be" : "#c6bea8"); _line(g, [[-34, -44 + i * 11], [36, -44 + i * 11]], "rgba(80,60,40,.4)", .5); g.restore(); }
+    for (const [x, y, r] of [[78, 52, 6], [48, 96, 5], [70, 70, 4]]) { E(g, x, y, r, r, "rgba(130,24,16,.65)"); E(g, x, y, r * .5, r * .5, "rgba(80,10,6,.8)"); }
+    E(g, 55, 59, 9, 8, "#000"); E(g, 55, 59, 6, 5.4, "#1a0505"); E(g, 73, 60, 8, 5, "#cfc7b0");   // mắt phải bị bịt
+    g.fillStyle = "#040101"; g.beginPath(); g.moveTo(44, 90); g.lineTo(52, 84); g.lineTo(62, 92); g.lineTo(72, 83); g.lineTo(84, 90); g.lineTo(76, 100); g.lineTo(58, 102); g.fill(); for (let i = 0; i < 6; i++) R(g, 49 + i * 5.2, 90 + (i % 2) * 2, 2, 5, "#bdb59a"); return [[55, 59, 5]];
+  },
+  foeBurnFace(g) {   // cháy xém: nứt than đỏ rực, mắt chỉ là hai cục than hồng, răng trần không môi
+    g.fillStyle = "rgba(8,4,2,.82)"; g.beginPath(); g.ellipse(64, 76, 26, 36, 0, 0, 7); g.fill();
+    for (let i = 0; i < 12; i++) { _crack(g, 42 + Math.random() * 44, 38 + Math.random() * 20, 5, "#ff7a20", 1.2, 9); }
+    for (const x of [56, 72]) { E(g, x, 58, 3.6, 3.6, "#ff5a0a"); E(g, x, 58, 1.6, 1.6, "#ffe090"); }
+    E(g, 62, 74, 1.5, 2.2, "#000"); E(g, 66, 74, 1.5, 2.2, "#000"); R(g, 48, 84, 32, 9, "#0a0303"); for (let i = 0; i < 10; i++) { R(g, 48.8 + i * 3.1, 84, 2.3, 4.2, "#c9c0a8"); R(g, 48.8 + i * 3.1, 88.6, 2.3, 4, "#b2a88e"); } return [[56, 58, 5, "#ff6a14"], [72, 58, 5, "#ff6a14"], [64, 88, 6, "#ff4a08"]];
+  },
+  foeButlerFace(g) {   // quản gia sáp: mí mắt sụp nặng nề, kính một tròng, nụ cười mỏng dài với hai hàm răng li ti, sáp chảy
+    for (const x of [55, 73]) { E(g, x, 58, 7.5, 5.5, "#140a06"); R(g, x - 9, 49, 18, 8, "#ddd0a6"); _line(g, [[x - 8, 57], [x + 8, 57]], "rgba(70,50,20,.7)", 1); }
+    g.strokeStyle = "#c7a43a"; g.lineWidth = 1.6; g.beginPath(); g.arc(55, 58, 10, 0, 7); g.stroke(); _line(g, [[64, 62], [74, 100]], "#c7a43a", .7);
+    g.fillStyle = "#0a0404"; g.beginPath(); g.moveTo(40, 82); g.quadraticCurveTo(64, 104, 88, 80); g.quadraticCurveTo(64, 92, 40, 82); g.fill(); for (let i = 0; i < 22; i++) { const x = 44 + i * 2, yy = 86 + Math.sin(i / 21 * Math.PI) * 6.5; R(g, x, yy - 3.2, 1, 2.6, "#e9e3cf"); R(g, x, yy + 1, 1, 2.4, "#e0d9c2"); }
+    for (const [x, l] of [[46, 22], [58, 30], [76, 18], [84, 28]]) drip(g, x, 62, l, "#e6dab0"); return [[55, 58, 3, "#ff3a20"], [73, 58, 3, "#ff3a20"]];
+  },
+  foeCampFace(g) {   // hét thét điên loạn: mắt trắng dã đồng tử tí xíu, miệng tròn há to, vết cào
+    for (const x of [55, 73]) { E(g, x, 57, 9, 10, "#f2f0e8"); for (let i = 0; i < 9; i++) _line(g, [[x + Math.cos(i * .7) * 9, 57 + Math.sin(i * .7) * 10], [x + Math.cos(i * .7) * 4, 57 + Math.sin(i * .7) * 4.5]], "rgba(200,20,20,.6)", .5); E(g, x, 57, 1.7, 1.7, "#000"); }
+    E(g, 64, 92, 11, 16, "#050000"); for (let i = 0; i < 10; i++) { const a = -2.6 + i * .5; R(g, 64 + Math.cos(a) * 10 - 1, 92 + Math.sin(a) * 15 - 1, 2.2, 4, "#d8d0b8"); } E(g, 64, 104, 6, 4, "#6a1018");
+    for (let i = 0; i < 3; i++) { _line(g, [[44 + i * 2, 66 + i * 5], [52 + i * 2, 86 + i * 5]], "rgba(150,10,10,.85)", 1); _line(g, [[84 - i * 2, 66 + i * 5], [76 - i * 2, 86 + i * 5]], "rgba(150,10,10,.85)", 1); } return [[55, 57, 3, "#dfe8ff"], [73, 57, 3, "#dfe8ff"]];
+  },
+  foeKeeperFace(g) {   // lão canh mộ: nếp nhăn sâu, lông mày bạc rậm, một mắt mù đục, miệng móm thiếu răng
+    for (let i = 0; i < 4; i++) _line(g, [[44, 40 + i * 3.4], [54, 38 + i * 3.4], [74, 38 + i * 3.4], [84, 40 + i * 3.4]], "rgba(20,12,6,.55)", 1);
+    R(g, 46, 49, 20, 5, "#d6d6cc"); R(g, 62, 48, 20, 5, "#c8c8be"); E(g, 56, 59, 6.5, 5.5, "#cfd8d0"); E(g, 56, 59, 2, 2, "#8a9a9a"); _sock(g, 73, 59, 7, 7);
+    for (const x of [44, 84]) for (let i = 0; i < 3; i++) _line(g, [[x, 60 + i * 4], [x + (x < 60 ? -5 : 5), 56 + i * 6]], "rgba(20,12,6,.6)", .8);
+    g.fillStyle = "#0a0402"; g.beginPath(); g.ellipse(64, 92, 9, 6, 0, 0, 7); g.fill(); R(g, 60, 88, 3, 4, "#c9b160"); R(g, 66, 94, 3, 4, "#bba350"); for (let i = 0; i < 5; i++) _line(g, [[64 + Math.cos(i * 1.3) * 9, 92 + Math.sin(i * 1.3) * 6], [64 + Math.cos(i * 1.3) * 15, 92 + Math.sin(i * 1.3) * 11]], "rgba(20,10,6,.6)", .8); return [[73, 59, 4, "#ff3020"], [56, 59, 2.5, "#9fb0a8"]];
+  },
+  foeMomFace(g) {   // người mẹ: nước mắt máu tuôn thành dòng đến tận ngực, môi khâu chằng chịt
+    for (const x of [55, 73]) { _sock(g, x, 58, 7.5, 9); for (let i = -1; i <= 1; i++) { R(g, x - 1 + i * 2.8, 66, 1.8, 50 + i * 6, "#7a0006"); E(g, x + .1 + i * 2.8, 116 + i * 6, 1.6, 1.6, "#7a0006"); } }
+    R(g, 47, 85, 34, 3.4, "#2a0608"); for (let i = 0; i < 12; i++) _line(g, [[48 + i * 2.9, 82], [49 + i * 2.9, 92]], "#150204", 1.1); drip(g, 56, 90, 14, "#6a0408"); return [[55, 58, 5], [73, 58, 5]];
+  },
+  foeNurseFace(g) {   // y tá: mí mắt khâu bằng chỉ đỏ, môi son tô lem quá miệng thành nụ cười rộng
+    for (const x of [55, 73]) { _line(g, [[x - 8, 57], [x, 60.5], [x + 8, 57]], "#0a0404", 2.2); for (let i = -3; i <= 3; i++) _line(g, [[x + i * 2.5 + (i % 2), 52], [x + i * 2.5 - (i % 2), 66]], "#b01218", 1.1); }
+    g.fillStyle = "#b8141c"; g.beginPath(); g.ellipse(64, 87, 12, 5.5, 0, 0, 7); g.fill(); _line(g, [[52, 87], [44, 78]], "#b8141c", 4); _line(g, [[76, 87], [84, 78]], "#b8141c", 4); _line(g, [[52, 87], [76, 87]], "#2a0204", 1); drip(g, 58, 92, 16, "#8a0a10"); return [[55, 59, 3, "#ff4a40"], [73, 59, 3, "#ff4a40"]];
+  },
+  scBAface(g) {   // Bảo Anh: mắt tròn đen khổng lồ như búp bê, miệng chỉ là một đường khóa kéo, nước mắt đen
+    for (const x of [55, 73]) { E(g, x, 58, 10.5, 11.5, "#000"); E(g, x - 3.5, 53.5, 2.4, 2.4, "#fff"); E(g, x + 2.5, 62, 1.1, 1.1, "#7a7a7a"); R(g, x - 1.5, 70, 3, 30, "#050505"); }
+    _line(g, [[52, 88], [76, 88]], "#150808", 1.8); for (let i = 0; i < 13; i++) _line(g, [[52 + i * 2, 85.5], [52 + i * 2, 90.5]], "#150808", .8); return [[55, 58, 6], [73, 58, 6]];
+  },
+  scTUface(g) {   // nửa người nửa sọ: mắt trái xanh sáng đầy gân máu, nửa phải trơ xương, hàm răng lệch
+    R(g, 64, 34, 28, 86, "#d9d2bb"); for (let i = 0; i < 6; i++) _crack(g, 66 + Math.random() * 22, 36 + i * 3, 7, "rgba(40,30,20,.7)", .8); _sock(g, 74, 58, 9, 10); g.fillStyle = "#050505"; g.beginPath(); g.moveTo(64, 70); g.lineTo(70, 82); g.lineTo(64, 84); g.fill();
+    E(g, 55, 58, 8, 7, "#e8f2ff"); E(g, 55, 58, 4, 4, "#58b8ff"); E(g, 55, 58, 1.6, 1.6, "#001020"); for (let i = 0; i < 8; i++) _line(g, [[55 + Math.cos(i) * 8, 58 + Math.sin(i) * 7], [55 + Math.cos(i) * 4.5, 58 + Math.sin(i) * 4]], "rgba(190,30,40,.6)", .5);
+    R(g, 46, 88, 36, 3, "#060202"); for (let i = 0; i < 6; i++) R(g, 66 + i * 3, 86, 2.2, 8, "#e0d8c0"); for (let i = 0; i < 4; i++) _line(g, [[47 + i * 4, 86], [48 + i * 4, 94]], "#150404", .9); return [[55, 58, 5, "#58b8ff"], [74, 58, 3, "#58b8ff"]];
+  },
+};
+function horrifyFace(tx, [lx, rx, ey, glow = "#ff2a14"], key) {
   if (!tx?.c || tx._horror) return; tx._horror = 1;
   const c = tx.c, g = c.getContext("2d"), k = c.width / 128; g.save(); g.setTransform(k, 0, 0, k, 0, 0);
+  const ST = FACE_STYLE[key]; let pts = null;
+  if (ST) pts = ST(g, lx, rx, ey, glow);   // bản 96: mỗi con ma một khuôn mặt riêng
+  else {
   g.strokeStyle = "rgba(40,10,30,.55)"; g.lineWidth = .7;   // gân tím nứt quanh mắt & má
   for (const x of [lx, rx]) for (let i = 0; i < 5; i++) { let px = x + (Math.random() - .5) * 8, py = ey + (Math.random() - .5) * 6; g.beginPath(); g.moveTo(px, py); for (let j = 0; j < 5; j++) { px += (Math.random() - .5) * 9; py += (Math.random() - .3) * 8; g.lineTo(px, py); } g.stroke(); }
   for (const x of [lx, rx]) {   // hốc mắt sâu hoắm
@@ -12560,13 +12674,14 @@ function horrifyFace(tx, [lx, rx, ey, glow = "#ff2a14"]) {
   E(g, 64, my, 7.5, 13, "#050101"); g.strokeStyle = "rgba(80,0,0,.8)"; g.lineWidth = 1; g.beginPath(); g.ellipse(64, my, 7.5, 13, 0, 0, 7); g.stroke();
   for (let i = 0; i < 6; i++) { R(g, 58.5 + i * 2, my - 11, 1.3, 2.5 + Math.random() * 2, "#bdb5a0"); R(g, 58.5 + i * 2, my + 9 - Math.random() * 2, 1.3, 2.5, "#9d9480"); }
   drip(g, 61, my + 12, 10 + Math.random() * 10, "#2a0202");
+  }
   g.restore();
   const ec = document.createElement("canvas"); ec.width = ec.height = 256; const e = ec.getContext("2d");
   e.fillStyle = "#000"; e.fillRect(0, 0, 256, 256); if (tx.ec) e.drawImage(tx.ec, 0, 0, 256, 256); e.setTransform(2, 0, 0, 2, 0, 0);
-  for (const x of [lx, rx]) { const gr = e.createRadialGradient(x, ey, 0, x, ey, 4.5); gr.addColorStop(0, glow); gr.addColorStop(.35, glow); gr.addColorStop(1, "rgba(0,0,0,0)"); e.fillStyle = gr; e.fillRect(x - 5, ey - 5, 10, 10); E(e, x, ey, 1.2, 1.2, "#fff"); }
+  for (const [x, y, r = 4.5, col = glow] of pts || [[lx, ey], [rx, ey]]) { const gr = e.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(.35, col); gr.addColorStop(1, "rgba(0,0,0,0)"); e.fillStyle = gr; e.fillRect(x - r - .5, y - r - .5, r * 2 + 1, r * 2 + 1); E(e, x, y, 1.2, 1.2, "#fff"); }
   tx.ec = ec;
 }
-uploadTextures = (o => function () { for (const [k, p] of Object.entries(HORROR_FACES)) if (T[k]) horrifyFace(T[k], p); return o.apply(this, arguments); })(uploadTextures);
+uploadTextures = (o => function () { for (const [k, p] of Object.entries(HORROR_FACES)) if (T[k]) horrifyFace(T[k], p, k); return o.apply(this, arguments); })(uploadTextures);
 // 2) khi ở gần: đầu bẻ ngoặt gần như gãy cổ, thân thoắt ẩn thoắt hiện như nhiễu sóng
 twitch = (o => function (g, every = 2.5) {
   const d = Math.hypot(g.x - player.x, g.y - player.y);
@@ -12810,6 +12925,1050 @@ ROOM_BY_NAME.cemetery = [[/quàn|gác mộ/i, "hut"], [/nhà nguyện|nhà thờ
   $("rulesBack").onclick = () => { show("rules", false); show("menu"); };
   $("rulesPlay").onclick = () => { show("rules", false); show("menu"); play.onclick?.(); };
 })();
+
+// ===== bản 87: hành lang 1 ô dài hun hút → nới rộng thành 2 ô (hành lang rất dài: 3 ô) ở chỗ tường đủ dày =====
+const WIDEN_MAPS = new Set(["house", "castle", "factory", "hospital"]);
+function widenCorridors(f) {
+  if (f.outdoor || f.noWiden) return 0;
+  const W = f.w, H = f.h, g = f.grid, isF = (x, y) => g[y]?.[x] === ".", isW = (x, y) => g[y]?.[x] === "#";
+  let added = 0;
+  for (const vert of [true, false]) {
+    const L = vert ? W : H, M = vert ? H : W, at = (a, b) => vert ? [a, b] : [b, a];   // a: cột/hàng cố định, b: chạy dọc hành lang
+    for (let a = 1; a < L - 1; a++) {
+      let b = 0;
+      while (b < M) {
+        const isC = bb => { const [x, y] = at(a, bb), [x1, y1] = at(a - 1, bb), [x2, y2] = at(a + 1, bb); return isF(x, y) && !isF(x1, y1) && !isF(x2, y2); };
+        if (!isC(b)) { b++; continue; }
+        let e = b; while (e + 1 < M && isC(e + 1)) e++;
+        if (e - b + 1 >= 5) for (const s of [1, -1]) {   // nới về một phía, chia thành từng đoạn tường liền đủ dày
+          const want = e - b + 1 >= 14 ? 2 : 1;
+          let k = b;
+          while (k <= e) {
+            const ok = kk => { for (let d = 1; d <= want + 1; d++) { const [x, y] = at(a + s * d, kk); if (!isW(x, y)) return d > want ? false : false; } return true; };
+            if (!ok(k)) { k++; continue; }
+            let q = k; while (q + 1 <= e && ok(q + 1)) q++;
+            if (q - k + 1 >= 4) {
+              for (let kk = k; kk <= q; kk++) for (let d = 1; d <= want; d++) { const [x, y] = at(a + s * d, kk), [cx, cy] = at(a, kk); g[y][x] = "."; f.room[y * W + x] = f.room[cy * W + cx]; added++; }
+              const line = a + (s > 0 ? 1 : 0), shift = s * want;   // dời tranh/đèn gắn trên bức tường cũ ra bức tường mới
+              for (const o of [...f.sprites, ...f.lights]) { const pa = vert ? o.x : o.y, pb = vert ? o.y : o.x; if (Math.abs(pa - line) < .25 && pb >= k - .1 && pb <= q + 1.1) { if (vert) o.x += shift; else o.y += shift; } }
+              k = q + 1; } else k = q + 1;
+          }
+          if (added) break;   // chỉ nới một phía
+        }
+        b = e + 1;
+      }
+    }
+  }
+  return added;
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); if (WIDEN_MAPS.has(MAPID)) for (const f of Object.values(FLOORS)) { try { widenCorridors(f); } catch (e) { console.warn(e); } } return r; })(extendMaps);
+
+// ===== bản 88: SÂN TRONG / VƯỜN lộ thiên thật — nhìn lên thấy bầu trời đêm (sao, mây), không phải trần =====
+function buildSkyTex() {   // bản 94: texture trời LẶP LIỀN MẠCH (mây/sao vẽ quấn mép) → nhìn như một khuôn trời liền, không thấy từng ô
+  if (T.skyN) return;
+  const st = []; for (let i = 0; i < 90; i++) st.push([rnd() * 128, rnd() * 128, rnd() < .1 ? 1.0 : .5, .3 + rnd() * .6]);
+  const cl = []; for (let i = 0; i < 10; i++) cl.push([rnd() * 128, rnd() * 128, 20 + rnd() * 34]);
+  const wrap = (g, x, y, r, fn) => { for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) { const X = x + ox, Y = y + oy; if (X + r < 0 || X - r > 128 || Y + r < 0 || Y - r > 128) continue; fn(X, Y); } };
+  T.skyN = texE(g => { g.fillStyle = "#10172b"; g.fillRect(0, 0, 128, 128);
+    for (const [x, y, r] of cl) wrap(g, x, y, r, (X, Y) => { const c = g.createRadialGradient(X, Y, 0, X, Y, r); c.addColorStop(0, "rgba(64,70,94,.45)"); c.addColorStop(1, "rgba(64,70,94,0)"); g.fillStyle = c; g.fillRect(X - r, Y - r, r * 2, r * 2); });
+    for (const [x, y, r] of st) wrap(g, x, y, 2, (X, Y) => E(g, X, Y, r, r, "#cfd6ff")); },
+  (g) => { for (const [x, y, r, a] of st) wrap(g, x, y, 2, (X, Y) => { g.fillStyle = `rgba(210,220,255,${a})`; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); }); });
+}
+for (const id of Object.keys(MAPDEFS)) if (Array.isArray(MAPDEFS[id].tex) && !MAPDEFS[id].tex.includes(buildSkyTex)) MAPDEFS[id].tex.push(buildSkyTex);
+const SKY_NAMES = /^sân trong|^vườn|giếng trời|sân sau|sân giữa/i;
+function markSkyRooms(f) {
+  if (f.outdoor || !f.labels) return; const nm = roomNameMap(f);
+  for (let i = 0; i < nm.length; i++) if (nm[i] && SKY_NAMES.test(nm[i]) && f.room[i]) { if (!f.room[i]._skyCopy) { f.room[i] = Object.assign({}, f.room[i], { sky: 1, _skyCopy: 1, h: Math.min(f.room[i].h ?? WH, 3.4), ...(f.id === "c1" ? { skyTop: 10.5 } : {}) }); } }
+}
+
+// ===== bản 88: MỌI PHÒNG ĐỀU CÓ CỬA — tự tìm các ô cửa thông giữa hai khu khác nhau và lắp cửa đóng/mở được (E) =====
+// cửa mặc định để MỞ (không chặn đường cũ); người chơi đóng lại để cản ma; ma tới sát sẽ đẩy bật cửa ra
+const PASSAGE_RE = /hành lang|chiếu nghỉ|cầu thang|thang hàng|cầu kính|lối thoát|sảnh|đại sảnh|khu |sân|vườn|quảng trường/i;
+function autoDoors(f) {
+  if (MAPID === "school" || f.noDoors) return 0;
+  const W = f.w, g = f.grid, nm = roomNameMap(f), isF = (x, y) => g[y]?.[x] === ".";
+  const isWall = (x, y) => { const c = g[y]?.[x]; return c != null && c !== "." && c !== "Ð" && !(c in STAIRS) && c !== "I"; };
+  const sig = (x, y) => { const r = f.room[y * W + x]; return r ? [firstOf(r.floor), firstOf(r.wall), r.h ?? 0, !!r.roof].join("|") : (f.outdoor ? "OUT" : "none"); };
+  const nameAt = (x, y) => nm[y * W + x] || "";
+  const blocked = (x, y) => f.sprites.some(s => (s.act || s.solid || s.k === "sc_door") && Math.hypot(s.x - x - .5, s.y - y - .5) < (s.act ? 1.0 : .75));
+  let n = 0; const taken = new Set();
+  for (let y = 1; y < f.h - 1; y++) for (let x = 1; x < W - 1; x++) {
+    if (!isF(x, y) || taken.has(y * W + x)) continue;
+    for (const ax of ["h", "v"]) {   // h: tường hai bên trái/phải, lối đi theo trục dọc (y)
+      const [sx, sy] = ax === "h" ? [1, 0] : [0, 1], [px, py] = ax === "h" ? [0, 1] : [1, 0];
+      if (!isF(x + px, y + py) || !isF(x - px, y - py)) continue;
+      let w2 = 0; if (!isWall(x - sx, y - sy)) continue;
+      if (isWall(x + sx, y + sy)) w2 = 1; else if (isF(x + sx, y + sy) && isWall(x + 2 * sx, y + 2 * sy) && isF(x + sx + px, y + sy + py) && isF(x + sx - px, y + sy - py)) w2 = 2; else continue;
+      const aS = sig(x + px, y + py), bS = sig(x - px, y - py), aN = nameAt(x + px, y + py), bN = nameAt(x - px, y - py);
+      if (aS === bS && aN === bN) continue;   // cùng một khu → không phải cửa phòng
+      if (PASSAGE_RE.test(aN) && PASSAGE_RE.test(bN)) continue;   // hành lang nối hành lang/sảnh → để trống như kiến trúc thật
+      if (f.outdoor && !(f.room[(y + py) * W + x + px]?.roof || f.room[(y - py) * W + x - px]?.roof)) continue;
+      let ok = true; for (let k = 0; k < w2; k++) { const cx = x + sx * k, cy = y + sy * k; if (blocked(cx, cy)) ok = false;
+        for (const sg of [-1, 1]) if (f.sprites.some(q => q.solid && !q.taken && Math.hypot(q.x - (cx + .5 + px * sg), q.y - (cy + .5 + py * sg)) < Math.max(.55, q.solid + .2))) ok = false;   // hốc lò sưởi / ô bị đồ chắn → không phải lối đi
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = g[cy + dy]?.[cx + dx]; if (c in STAIRS || c === "Ð") ok = false; } }
+      if (!ok) continue;
+      for (let k = 0; k < w2; k++) { const cx = x + sx * k, cy = y + sy * k; taken.add(cy * W + cx);
+        const pass = [[cx + px, cy + py], [cx - px, cy - py]]; let top = 0, lt = null; const tops = [];
+        for (const [qx, qy] of pass) { const rm = f.room[qy * W + qx], h = f.outdoor && !rm?.roof ? WH : hOf(f, qx, qy); top = Math.max(top, h); const rw = rm?.wall ? (Array.isArray(rm.wall) ? rm.wall[0] : rm.wall) : null; tops.push([qx, qy, h, rw]); if (!lt && rw) lt = rw; }
+        const wc = g[cy - sy]?.[cx - sx] && g[cy - sy][cx - sx] !== "." ? g[cy - sy][cx - sx] : (g[cy + sy]?.[cx + sx] || "#");
+        // bản 89: cửa 3D thật nằm trong bề dày tường, mặc định ĐÓNG. zA: phía "phòng" (cửa sát mặt tường phía đó)
+        const [c0, s0] = ax === "h" ? [1, 0] : [0, 1], sideCell = sg => ax === "h" ? [cx, cy + sg] : [cx - sg, cy];
+        const tex = sg => { const [qx, qy] = sideCell(sg), rm = f.room[qy * W + qx]; const rw = rm?.wall ? (Array.isArray(rm.wall) ? rm.wall[0] : rm.wall) : null; return (f.outdoor && !rm?.roof) ? (WT?.[wc] || rw || lt) : (rw || lt || f.defWall); };
+        const nmS = sg => { const [qx, qy] = sideCell(sg); return nameAt(qx, qy); }, zA = PASSAGE_RE.test(nmS(-1)) && !PASSAGE_RE.test(nmS(1)) ? 1 : -1;
+        const dr = { k: "sc_door", g3: 1, noSolidify: 1, x: cx + .5, y: cy + .5, cx, cy, c0, s0, open: 0, act: "sc_door", reach: 1.7, wide: .75, tops, wc, tA: tex(zA), tB: tex(-zA), zA, door: 1, gen: 1, seed: (cx * 7 + cy * 13) % 5 };
+        f.sprites.push(dr); g[cy][cx] = SC_DR; const rm0 = f.room[cy * W + cx] || f.room[(cy + py) * W + cx + px]; f.room[cy * W + cx] = Object.assign({}, rm0 || {}, { h: WH, sky: 0, _skyCopy: 1 });
+        for (const sg of [-1, 1]) for (const z of [-.33, 0, .33]) { const lx = sg * .43, wx = cx + .5 + lx * c0 - z * s0, wy = cy + .5 + lx * s0 + z * c0; f.sprites.push({ k: "r_col", x: wx, y: wy, solid: .07, deco: 1 }); }
+        n++; }
+      break;
+    }
+  }
+  if (n) f.g3Doors = 1;
+  return n;
+}
+function doorsInstall() {
+  const MD0 = MAPDEFS[MAPID]; if (!MD0 || MAPID === "school") return;
+  let n = 0; for (const f of Object.values(FLOORS)) { try { markSkyRooms(f); f._rnm = null; n += autoDoors(f); } catch (e) { console.warn(e); } }
+  MD0.ACTIONS["Ð"] = c => { const s = scDoorAt(F, c.x, c.y); if (s) scDoorSet(F, s, 1); };
+  MD0.NAMES["Ð"] = "Mở cửa"; MD0.SPRITE_ACTS.sc_door = s => scDoorSet(F, s, !s.open); MD0.SPRITE_NAMES.sc_door = "Đóng cửa";
+  return n;
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); doorsInstall(); return r; })(extendMaps);
+for (const nm of ["refreshWalls", "refreshWallsOnly"]) { const o = globalThis[nm] ?? eval(nm); const w = function () { const r = o.apply(this, arguments); if (!WT["Ð"]) WT["Ð"] = T.scDoorT || T.slamDoor || T.darkwood; return r; }; if (nm === "refreshWalls") refreshWalls = w; else refreshWallsOnly = w; }
+// ma tới sát cửa đóng → đẩy bật ra (nghe tiếng cửa — dấu hiệu nó đang tới)
+for (const id of Object.keys(MAPDEFS)) { if (id === "school") continue; const def = MAPDEFS[id]; if (!def?.update || def._dr) continue; const o = def.update; def._dr = 1;
+  def.update = function (dt) { const r = o.apply(this, arguments); try { if (!S.paused) for (const s of F.sprites) if (s.k === "sc_door" && !s.open) for (const g of ghosts) if ((g.floor ?? F.id) === F.id && Math.hypot(g.x - s.x, g.y - s.y) < 1.15) { scDoorSet(F, s, 1, "ghost"); break; } } catch (e) {} return r; }; }
+// trường: lấp hai phòng còn trống (phòng điều khiển âm thanh, sảnh chính)
+SCHOOL.build = (o => function () { const r = o.apply(this, arguments); try {
+  const h = FLOORS.hl2; if (h) { RP(h, 2.7, 13.7, "sc_spk", Math.PI / 2, { wall: 1 }); RP(h, 9.3, 13.7, "sc_spk", Math.PI / 2, { wall: 1 }); RP(h, 2.6, 16.5, "r_elecCab", 0, { wall: 1 });
+    RP(h, 5.9, 17.6, "sc_chair", -Math.PI / 2); RP(h, 7.2, 17.6, "sc_chair", -Math.PI / 2); RP(h, 4.6, 14.8, "sc_mic", 0); RP(h, 9.4, 17.2, "r_filing", Math.PI, { wall: 1 }); }
+  const s = FLOORS.s1; if (s) { for (const [x, y] of [[30.35, 4.4], [33.65, 4.4]]) RP(s, x, y, "sc_plant", 0); RP(s, 30.4, 7.3, "sc_bin", 0); }
+} catch (e) { console.warn(e); } return r; })(SCHOOL.build);
+
+// ===== bản 89: CỬA 3D ĐẸP theo từng map — khung, nẹp, lá cửa, tay nắm; đóng sẵn, bấm E để mở =====
+function buildDoorTex() {
+  const panel = (base, edge, hi) => tex(g => { R(g, 0, 0, 128, 128, base); for (const [x, y, w, h] of [[14, 8, 44, 30], [70, 8, 44, 30], [14, 46, 44, 34], [70, 46, 44, 34], [14, 88, 44, 32], [70, 88, 44, 32]]) { R(g, x, y, w, h, edge); R(g, x + 3, y + 3, w - 6, h - 6, base); R(g, x + 3, y + 3, w - 6, 2, hi); }
+    for (let i = 0; i < 60; i++) R(g, rnd() * 128, rnd() * 128, 1, 6 + rnd() * 10, "rgba(0,0,0,.12)"); grime(g, 128, 128, 700, .25); });
+  T.gdHouse = panel("#3a2416", "#24150c", "#5a3a24");
+  T.gdCastle = tex(g => { for (let i = 0; i < 6; i++) { R(g, i * 21.3, 0, 21.3, 128, ["#4a3220", "#3e2a1a", "#523826"][i % 3]); R(g, i * 21.3, 0, 1.5, 128, "#1a1008"); }
+    for (const y of [16, 62, 108]) { R(g, 0, y, 128, 9, "#1c1c1e"); for (let x = 8; x < 128; x += 20) E(g, x, y + 4.5, 2.4, 2.4, "#4a4a4e"); } grime(g, 128, 128, 900, .3); });
+  T.gdFactory = tex(g => { R(g, 0, 0, 128, 128, "#59605c"); R(g, 4, 4, 120, 120, "#646b66"); R(g, 40, 14, 48, 30, "#1a1f22"); for (let i = 0; i < 6; i++) { R(g, 40, 14 + i * 5, 48, .8, "#444"); R(g, 40 + i * 8, 14, .8, 30, "#444"); }
+    R(g, 10, 70, 108, 6, "#3a3f3c"); R(g, 0, 112, 128, 16, "#4a504c"); for (let i = 0; i < 30; i++) stain(g, rnd() * 128, rnd() * 128, 6, "rgba(80,50,30,.25)"); grime(g, 128, 128, 800, .3); });
+  T.gdHosp = tex(g => { R(g, 0, 0, 128, 128, "#9db3a6"); R(g, 3, 3, 122, 122, "#a9bfb2"); E(g, 64, 34, 16, 16, "#6c7a74"); E(g, 64, 34, 13, 13, "#1c2428"); E(g, 60, 30, 4, 4, "rgba(200,220,230,.25)");
+    R(g, 0, 104, 128, 24, "#8a9290"); for (let i = 0; i < 8; i++) R(g, 0, 106 + i * 3, 128, .7, "#6e7674"); for (let i = 0; i < 10; i++) stain(g, rnd() * 128, 60 + rnd() * 50, 8, "rgba(110,60,40,.3)"); drip(g, 30, 50, 30, "rgba(90,10,10,.5)"); grime(g, 128, 128, 700, .25); });
+  T.gdCem = tex(g => { for (let i = 0; i < 5; i++) { R(g, i * 25.6, 0, 25.6, 128, ["#5a5650", "#4e4a44", "#625d56"][i % 3]); R(g, i * 25.6, 0, 1.5, 128, "#22201c"); } R(g, 0, 20, 128, 8, "#3a362f"); R(g, 0, 100, 128, 8, "#3a362f");
+    for (let i = 0; i < 12; i++) stain(g, rnd() * 128, rnd() * 128, 10, "rgba(40,60,30,.35)"); grime(g, 128, 128, 900, .35); });
+  T.gdFrame = tex(g => { R(g, 0, 0, 128, 128, "#2c1c12"); for (let i = 0; i < 40; i++) R(g, 0, rnd() * 128, 128, 1, "rgba(255,220,180,.05)"); grime(g, 128, 128, 300, .2); });
+}
+for (const id of Object.keys(MAPDEFS)) if (Array.isArray(MAPDEFS[id].tex) && !MAPDEFS[id].tex.includes(buildDoorTex)) MAPDEFS[id].tex.push(buildDoorTex);
+const DOOR_STYLE = { house: ["gdHouse", "gdFrame", "brass"], castle: ["gdCastle", "darkwood", "metal"], factory: ["gdFactory", "metal", "metal"], hospital: ["gdHosp", "metal", "metal"], cemetery: ["gdCem", "darkwood", "metal"] };
+function gDoorModel(v, s) {
+  const X = XF(s.x, 0, s.y, s.c0, s.s0, 1), Q = (pts, n, m) => lq(v, X, pts, n, m), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m);
+  const st = DOOR_STYLE[MAPID] || DOOR_STYLE.house, leaf = T[st[0]] || T.darkwood, frm = T[st[1]] || T.darkwood, knob = T[st[2]] || T.metal;
+  const hw = .499, dw = .36, dh = .97, wh = WH, zA = s.zA || -1, zf = zA * .44, tA = s.tA || T.darkwood, tB = s.tB || tA;
+  const face = (x0, x1, y0, y1, z, sg, m) => Q([[x0, y1, z, x0 + .5, 1 - y1 / wh], [x1, y1, z, x1 + .5, 1 - y1 / wh], [x1, y0, z, x1 + .5, 1 - y0 / wh], [x0, y0, z, x0 + .5, 1 - y0 / wh]], [0, 0, sg], m);
+  const zt = sg => sg === zA ? tA : tB;
+  for (const sg of [-1, 1]) { const z = sg * hw, m = zt(sg);   // tường hai bên ô cửa + lanh tô, ở cả hai mặt
+    face(-hw, -dw, 0, wh, z, sg, m); face(dw, hw, 0, wh, z, sg, m); face(-dw, dw, dh, wh, z, sg, m); }
+  for (const sx of [-1, 1]) for (const sg of [-1, 1]) { const x = sx * dw, z0 = 0, z1 = sg * hw, m = zt(sg);   // mặt trong khung (má cửa)
+    Q([[x, wh, Math.min(z0, z1), Math.min(z0, z1) + .5, 1 - wh / wh], [x, wh, Math.max(z0, z1), Math.max(z0, z1) + .5, 0], [x, 0, Math.max(z0, z1), Math.max(z0, z1) + .5, 1], [x, 0, Math.min(z0, z1), Math.min(z0, z1) + .5, 1]], [-sx, 0, 0], m); }
+  for (const sg of [-1, 1]) { const m = zt(sg); Q([[-dw, dh, 0, 0, 0], [dw, dh, 0, 1, 0], [dw, dh, sg * hw, 1, .5], [-dw, dh, sg * hw, 0, .5]], [0, -1, 0], m); }
+  for (const sg of [-1, 1]) { const z = sg * (hw + .012);   // nẹp khung cửa
+    B(-dw - .05, 0, Math.min(z, sg * hw), -dw, dh + .05, Math.max(z, sg * hw), frm); B(dw, 0, Math.min(z, sg * hw), dw + .05, dh + .05, Math.max(z, sg * hw), frm); B(-dw - .05, dh, Math.min(z, sg * hw), dw + .05, dh + .05, Math.max(z, sg * hw), frm); }
+  B(-dw, 0, -hw, dw, .006, hw, frm);   // ngưỡng cửa
+  // lá cửa: bản lề ở mép -dw, sát mặt phía phòng; mở thì xoay áp vào má cửa trong bề dày tường
+  const th = .045, L = dw * 2 - .01, ang = s.open ? (zA > 0 ? -1 : 1) * Math.PI * .5 * .97 : 0, hx = -dw + .005, hz = zf;
+  const R2 = (u, z) => [hx + u * Math.cos(ang) - z * Math.sin(ang), hz + u * Math.sin(ang) + z * Math.cos(ang)];
+  const box = (u0, u1, y0, y1, z0, z1, m) => { const c = [[u0, z0], [u1, z0], [u1, z1], [u0, z1]].map(([u, z]) => R2(u, z)); const P = (i, y) => [c[i][0], y, c[i][1]];
+    const nf = [-Math.sin(ang), Math.cos(ang)], nr = [Math.cos(ang), Math.sin(ang)];
+    Q([[...P(3, y1), 0, 0], [...P(2, y1), 1, 0], [...P(2, y0), 1, 1], [...P(3, y0), 0, 1]], [nf[0], 0, nf[1]], m); Q([[...P(1, y1), 0, 0], [...P(0, y1), 1, 0], [...P(0, y0), 1, 1], [...P(1, y0), 0, 1]], [-nf[0], 0, -nf[1]], m);
+    Q([[...P(2, y1), 0, 0], [...P(1, y1), 1, 0], [...P(1, y0), 1, 1], [...P(2, y0), 0, 1]], [nr[0], 0, nr[1]], frm); Q([[...P(0, y1), 0, 0], [...P(3, y1), 1, 0], [...P(3, y0), 1, 1], [...P(0, y0), 0, 1]], [-nr[0], 0, -nr[1]], frm);
+    Q([[...P(0, y1), 0, 0], [...P(1, y1), 1, 0], [...P(2, y1), 1, 1], [...P(3, y1), 0, 1]], [0, 1, 0], frm); };
+  box(0, L, .01, dh - .01, -th / 2, th / 2, leaf);
+  for (const zz of [th / 2 + .03, -th / 2 - .03]) { box(L - .1, L - .06, .44, .47, Math.min(zz, Math.sign(zz) * th / 2), Math.max(zz, Math.sign(zz) * th / 2), knob); box(L - .13, L - .04, .445, .465, zz - .008, zz + .008, knob); }
+  box(.0, .02, .15, .23, -th / 2 - .01, th / 2 + .01, knob); box(.0, .02, .72, .80, -th / 2 - .01, th / 2 + .01, knob);   // bản lề
+}
+schoolModel = (o => function (v, s) { if (s.k === "sc_door" && s.g3) return gDoorModel(v, s); return o(v, s); })(schoolModel);
+RCAT.hospital.bridge = [[["r_benchRow", 2], ["r_wheelchair", 1]], [], [["r_hSign", 1], ["r_poster", 1]], 4];
+ROOM_BY_NAME.hospital.unshift([/cầu kính/i, "bridge"]);
+// bệnh viện: căng tin & nhà nguyện mới giữa vườn tròn
+RCAT.hospital.canteen = RCAT.factory.canteen; RCAT.hospital.chapel = RCAT.cemetery.chapel;
+ROOM_BY_NAME.hospital.unshift([/căng tin/i, "canteen"], [/nhà nguyện/i, "chapel"], [/hành lang vườn/i, "corr"]);
+// bệnh viện: đồ rải rác theo đúng khu (chuồng thú chỉ ở phòng thí nghiệm/tầng hầm, gấu bông ở khu nhi/phòng bệnh)
+furnishRooms = (o => function (f) { const r = o.apply(this, arguments); if (MAPID !== "hospital") return r;
+  const OK = { d_cage: /lab|basement|cell|morgue/, d_teddy: /nursery|ward|waiting|lobby|garden/, d_bottles: /lab|pharmacy|basement|morgue|surgery|er|ward/ };
+  f.sprites = f.sprites.filter(s => { const re = s.deco && OK[s.k]; if (!re) return true; const k = roomKind(f, Math.floor(s.x), Math.floor(s.y)); return !k || re.test(k); }); return r; })(furnishRooms);
+// sảnh chính bệnh viện: 4 cột lớn + quầy tiếp đón ở giữa — khác hẳn các phòng khoa
+extendMaps = (o => function () { const r = o.apply(this, arguments); if (MAPID !== "hospital") return r; const f = FLOORS.h1; if (!f) return r;
+  const okC = (x, y) => f.grid[y]?.[x] === "." && !f.sprites.some(s => (s.act || s.kind || (s.solid && !s.deco)) && Math.hypot(s.x - x - .5, s.y - y - .5) < 1.2);
+  let np = 0; for (const y of [5, 12, 13, 6]) { if (np >= 2 || (np === 1 && y === 6)) break; if (okC(5, y) && okC(11, y)) { for (const x of [5, 11]) { f.grid[y][x] = "I"; f.sprites = f.sprites.filter(s => !(s.deco && Math.floor(s.x) === x && Math.floor(s.y) === y)); } np++; } }
+  if (!f.sprites.some(s => (s.act || s.solid) && Math.hypot(s.x - 9, s.y - 9.5) < 1.6)) RP(f, 9, 9.5, "r_recDesk", Math.PI / 2);
+  return r; })(extendMaps);
+
+// ===== bản 92: ĐÈN CHẬP CHỜN — bóng đèn quanh người chơi thỉnh thoảng nhấp nháy, tắt phụt; ma càng gần càng dữ =====
+const FLK = { next: 0, black: 0 };
+function flickLights(n, dur, rad = 10) {
+  const near = F.lights.filter(L => !L._p && Math.hypot(L.x - player.x, L.y - player.y) < rad).sort(() => Math.random() - .5).slice(0, n);
+  for (const L of near) { L._flU = t + dur * (.6 + Math.random() * .8); L._flD = -.3 + Math.random() * .9; }
+  if (near.length) { noise(.07, 3200, .07, 3); if (Math.random() < .5) setTimeout(() => noise(.05, 2600, .05, 3), 140); }
+  return near.length;
+}
+setInterval(() => {
+  if (!S.started || S.paused || S.ending || CUT?.on) return;
+  const md = typeof minGhostD === "number" ? minGhostD : 99;
+  if (!FLK.next) FLK.next = t + 6 + Math.random() * 8;
+  if (t > FLK.next) {
+    if (md < 7) { flickLights(5, 2.2, 12); flicker(.35 + Math.random() * .5); FLK.next = t + 2.5 + Math.random() * 3; }   // ma đang tới: đèn giật liên hồi
+    else if (md < 13) { flickLights(3, 1.6); FLK.next = t + 5 + Math.random() * 6; }
+    else { flickLights(1 + (Math.random() < .4), 1.1); FLK.next = t + 9 + Math.random() * 14; }
+    if (t > FLK.black && Math.random() < .08) { FLK.black = t + 90; flickLights(12, 3.2, 16); flicker(1.6); noise(.4, 90, .5, .6); say(pickR(["Toàn bộ đèn chập chờn... rồi tắt phụt trong một giây dài.", "Bóng đèn rít lên, nhấp nháy dữ dội.", "Điện chập chờn. Trong một khắc tối om, bạn nghe có tiếng thở rất gần."])); }
+  }
+}, 120);
+// bản 92: phòng đầy đồ hơn (mật độ đồ dày thêm ~40%)
+for (const m in RCAT) for (const rk in RCAT[m]) { const C = RCAT[m][rk]; if (C[3] < 30 && !C._d92) { C[3] = Math.max(2, Math.round(C[3] * .65)); C._d92 = 1; } }
+// thư viện lâu đài: thêm bàn đọc, ghế, chân nến, sách chất đống
+if (RCAT.castle.study) { const C = RCAT.castle.study; C[0] = C[0].concat([["r_bookTall", 3], ["d_candles", 1]]); C[1] = C[1].concat([["r_kitTable", 2], ["r_globe", 1]].filter(([k]) => RMETA[k])); C[3] = 2; }
+if (RCAT.castle.throne) RCAT.castle.throne[3] = 2;
+RCAT.hospital.canteen = [[["r_counter", 3], ["r_fridge", 1], ["r_stove", 1], ["r_cooler", 1], ["r_trayCart", 1]], [["r_canteen", 5], ["r_benchRow", 1]], [["r_poster", 2], ["r_clockW", 1], ["r_hSign", 1]], 2];
+RCAT.hospital.chapel = [[["r_altarSm", 1], ["r_bookTall", 1], ["d_candles", 2], ["r_benchRow", 1]], [["r_pews", 5], ["r_brazier", 1]], [["r_crossW", 3], ["r_painting", 2], ["r_tapestry", 1]], 2];
+if (RCAT.hospital.bath) RCAT.hospital.bath[3] = 3;
+// căng tin: dãy bàn ăn xếp hàng như căng tin thật
+extendMaps = (o => function () { const r = o.apply(this, arguments); if (MAPID !== "hospital") return r; const f = FLOORS.h1, Y0 = 18; if (!f) return r;
+  const free2 = (x, y) => f.grid[Math.floor(y)]?.[Math.floor(x)] === "." && !f.sprites.some(s => (s.act || s.solid || s.kind) && Math.hypot(s.x - x, s.y - y) < 1.3);
+  for (const y of [Y0 + 4.6, Y0 + 7.9]) for (const x of [5.5, 9.5, 15.5, 18.6]) if (free2(x, y)) RP(f, x, y, "r_canteen", 0);
+  return r; })(extendMaps);
+
+// ===== bản 93: LẤP PHÒNG THƯA — phòng nào ít đồ quá thì xếp thêm đồ đúng chức năng (hàng giường, dãy ghế, bồn cầu dọc tường...) =====
+const YARD_CAT = {   // bản 94: sân trong / vườn cũng có đồ đúng kiểu ngoài trời (cây, ghế đá, xe cút kít, củi...)
+  castle: [[["r_woodpile", 2], ["r_benchRow", 1], ["r_weaponRack", 1], ["r_drums", 1]], [["sc_tree", 3], ["r_stocks", 2], ["r_brazier", 2], ["r_wheelbarrow", 1], ["r_boulder", 1], ["r_cauldron", 1]]],
+  hospital: [[["r_benchRow", 3], ["sc_plant", 2]], [["sc_tree", 4], ["sc_plant", 2], ["r_wheelchair", 1], ["r_fern", 2]]],
+  house: [[["r_woodpile", 2], ["sc_plant", 2], ["r_bicycle", 1]], [["sc_tree", 3], ["r_wheelbarrow", 2], ["r_fern", 2]]],
+  factory: [[["r_drums", 2], ["r_pallets", 2], ["r_gasRack", 1]], [["r_boxStack", 2], ["r_pallets", 2], ["r_spool", 1]]],
+};
+function fillSparse(f) {
+  const cat = RCAT[MAPID]; if (!cat || f.outdoor) return 0;
+  const W = f.w, nm = roomNameMap(f), cells = {}, cnt = {};
+  for (let i = 0; i < nm.length; i++) if (nm[i] && f.grid[(i / W) | 0][i % W] === ".") (cells[nm[i]] = cells[nm[i]] || []).push(i);
+  for (const s of f.sprites) { if (!s.k || s.k === "r_col" || s.k === "web") continue; const n = nm[Math.floor(s.y) * W + Math.floor(s.x)]; if (n) cnt[n] = (cnt[n] || 0) + 1; }
+  const isF = (x, y) => f.grid[y]?.[x] === ".";
+  const clear = (x, y, r) => !f.sprites.some(s => (s.solid || s.act || s.kind || s.k === "sc_door" || s.k === "r_col") && Math.hypot(s.x - x, s.y - y) < (s.act || s.kind ? 1.6 : s.k === "sc_door" ? 1.8 : r));
+  const nearDoor = (x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const c = f.grid[y + dy]?.[x + dx]; if (c === "Ð" || (c && c !== "." && c !== "#" && c !== "w" && c !== "I")) return true; } return false; };
+  const pick = L => { const tot = L.reduce((a, b) => a + b[1], 0); if (!tot) return null; let r = Math.random() * tot; for (const [k, w] of L) if ((r -= w) <= 0) return k; return L[0][0]; };
+  let added = 0;
+  for (const n in cells) {
+    const area = cells[n].length; if (area < 12) continue;
+    const i0 = cells[n][0], yard = /^sân|^vườn|giếng trời|quảng trường/i.test(n), kind = roomKind(f, i0 % W, (i0 / W) | 0), C = yard ? (YARD_CAT[MAPID] || YARD_CAT.house) : cat[kind]; if (!C || (!yard && kind === "corr") || /hành lang|cầu|lối|thang/i.test(n)) continue;
+    let need = Math.round(area * (yard ? .18 : .28)) - (cnt[n] || 0); if (need <= 0) continue;
+    const wallL = (C[0] || []).filter(([k]) => RMETA[k] || k.startsWith("d_")), cenL = (C[1] || []).filter(([k]) => RMETA[k]);
+    const cand = cells[n].slice().sort(() => Math.random() - .5);
+    for (const i of cand) { if (need <= 0) break; const x = i % W, y = (i / W) | 0; if (nearDoor(x, y)) continue;
+      const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => !isF(x + dx, y + dy) && f.grid[y + dy]?.[x + dx] !== "Ð");
+      if (walls.length === 1 && wallL.length) {   // sát tường: đồ dựa tường, quay mặt vào phòng
+        const [dx, dy] = walls[0], px = x + .5 + dx * .18, py = y + .5 + dy * .18; if (!clear(px, py, 1.05)) continue; const k = pick(wallL); if (!k) continue;
+        if (k.startsWith("d_")) f.sprites.push({ k, x: px, y: py, rot: Math.atan2(-dy, -dx), deco: 1, solid: .3, seed: Math.random() }); else RP(f, px, py, k, Math.atan2(-dy, -dx), { wall: 1 }); need--; added++; }
+      else if (walls.length === 0 && cenL.length && x % 3 === 1 && y % 3 === 1) {   // giữa phòng: xếp theo lưới, chừa lối đi 2 ô
+        let inner = true; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isF(x + dx, y + dy)) inner = false; if (!inner || !clear(x + .5, y + .5, 1.5)) continue;
+        const k = pick(cenL); if (!k) continue; RP(f, x + .5, y + .5, k, (Math.random() * 4 | 0) * Math.PI / 2); need--; added++; }
+    }
+  }
+  return added;
+}
+furnishRooms = (o => function (f) { const r = o.apply(this, arguments); try { if (["hospital", "house", "castle", "factory"].includes(MAPID)) fillSparse(f); } catch (e) { console.warn(e); } return r; })(furnishRooms);
+RCAT.hospital.bath[1] = [["r_screen", 1]];
+function buildYardTex() { if (!T.scLeaf) T.scLeaf = tex(g => { R(g, 0, 0, 128, 128, "#1f3a1c"); for (let i = 0; i < 1400; i++) R(g, rnd() * 128, rnd() * 128, 1 + rnd() * 3, 1 + rnd() * 3, "rgba(60,100,40,.5)"); }); }
+for (const id of Object.keys(MAPDEFS)) if (Array.isArray(MAPDEFS[id].tex) && !MAPDEFS[id].tex.includes(buildYardTex)) MAPDEFS[id].tex.push(buildYardTex);
+// ===== bản 94: CHẾ ĐỘ ĐỒ HỌA 3D — thêm vật liệu quét thật (Poly Haven, CC0) cho các tường/sàn/trần trước đây còn vẽ tay =====
+Object.assign(SCAN_SURF, {
+  hStripe: "peeling_painted_wall", hGreen: "plastered_wall_03", ceilVault: "medieval_blocks_03",
+  cChecker: "marble_tiles", cCobble: "cobblestone_floor_01", cMossW: "mossy_stone_wall", cPanel: "medieval_wood", cParquet: "herringbone_parquet",
+  cSoot: "old_stone_wall", cLimeF: "monastery_stone_floor", cLime: "plastered_stone_wall", cDamask: "red_plaster_weathered", cIronW: "rusty_metal",
+  cKitF: "brick_floor", cTowerF: "medieval_blocks_05",
+  dyeF: "concrete_floor_painted", dyeW: "concrete_wall_006",
+  hKidW: "painted_plaster_wall", hPad: "plastered_wall_04", hPadF: "interior_tiles", hDocW: "beige_wall_001", hORC: "white_plaster_02",
+  fMoss: "mossy_cobblestone",
+  scWall: "plastered_wall_05", scWallB: "plastered_wall_05", scHallW: "painted_plaster_wall", scGymW: "concrete_block_wall", scParkF: "rectangular_parquet",
+  scLibW: "brown_planks_05", scLowW: "concrete_wall_006",
+});
+// ===== bản 94: TƯƠNG TÁC THEO TÂM NGẮM — chỉ hiện [E] khi tâm ngắm thật sự chạm vào đồ vật (tính cả góc nhìn lên/xuống), không còn "vùng hút" to =====
+const AIM_H = { battery: [0, .3], sc_door: [0, 1.25] };
+computeAim = (o => function () {
+  o();
+  const cur = aimedSprite; if (!cur || !F.sprites.includes(cur)) return;   // đồ đặc biệt (ma, cọc...) giữ nguyên
+  const p = player.pitch || 0, ca = Math.cos(player.a), sa = Math.sin(player.a), ey = EYE + eyeOff(player) + (player.climb || 0);
+  let best = null, bd = 99;
+  for (const s of F.sprites) {
+    if (!s.act || s.taken) continue;
+    const dx = s.x - player.x, dy = s.y - player.y, along = dx * ca + dy * sa; if (along <= .05) continue;
+    const reach = s.reach || 1.7, d = Math.hypot(dx, dy); if (d > reach + .1) continue;
+    const perp = Math.abs(-dx * sa + dy * ca), r = Math.min(.6, s.wide ? s.wide * .55 : (s.kind === "battery" ? .2 : .3));
+    if (perp > r + .04) continue;
+    const hr = AIM_H[s.act] || s.aimH || [0, s.hTop || 1.15], rayY = ey + Math.tan(p) * along;
+    if (rayY < hr[0] - .12 || rayY > hr[1] + .12) continue;
+    if (d < bd) { bd = d; best = s; }
+  }
+  aimedSprite = best; if (best) best._d = bd;
+})(computeAim);
+// ===== bản 94: PIN PHẢI BẤM E MỚI NHẶT (không tự hút khi đi ngang) =====
+function batteryInstall() {
+  const MD0 = MAPDEFS[MAPID]; if (!MD0?.SPRITE_ACTS) return;
+  for (const f of Object.values(FLOORS)) for (const s of f.sprites) if (s.kind === "battery" && !s.taken) Object.assign(s, { act: "battery", reach: 1.5 });
+  MD0.SPRITE_ACTS.battery = s => { if (s.taken) return; s.taken = true; netSend({ t: "bat", f: F.id, i: F.sprites.indexOf(s) }); buildFloorMesh(F); player.battery = Math.min(100, player.battery + 40); tone(784, 0, .16, .03, "sine"); tone(1175, .07, .22, .022, "sine"); say(`${pname(player)} nhặt được một cục pin. Đèn pin sáng hơn hẳn.`); };
+  MD0.SPRITE_NAMES.battery = "Nhặt cục pin";
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { batteryInstall(); } catch (e) { console.warn(e); } return r; })(extendMaps);
+// ===== bản 94: BỊ MA BẮT → CHOÀNG TỈNH Ở MỘT CHỖ BẤT NGỜ; chỗ vừa ngã xuống mọc lên bát hương + nén nhang nghi ngút khói =====
+Object.assign(RMETA, { sc_incense: [.3, .3] }); SC_SOLID_NONE.add("sc_incense");
+function buildEerieTex() {   // bản 95: di ảnh, vàng mã, mặt trăng, cửa sổ nhà xa, nước hào
+  if (T.diAnh) return;
+  T.diAnh = texE(g => { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "#5d5d5a"); gr.addColorStop(1, "#2b2b2a"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      E(g, 64, 70, 40, 58, "#0b0b0b"); E(g, 64, 62, 25, 33, "#c9c6bd"); R(g, 30, 30, 68, 14, "#0b0b0b"); R(g, 36, 40, 10, 50, "#0b0b0b"); R(g, 82, 40, 10, 50, "#0b0b0b");
+      E(g, 54, 58, 7, 9, "#050505"); E(g, 74, 58, 7, 9, "#050505"); R(g, 56, 80, 16, 2, "#2a1a1a"); R(g, 53, 79, 4, 2, "#2a1a1a"); R(g, 71, 79, 4, 2, "#2a1a1a");
+      for (let i = 0; i < 900; i++) R(g, Math.random() * 128, Math.random() * 128, 1, 1, `rgba(0,0,0,${Math.random() * .25})`);
+      g.strokeStyle = "rgba(0,0,0,.5)"; g.beginPath(); g.moveTo(10, 120); g.lineTo(40, 90); g.lineTo(52, 96); g.lineTo(70, 60); g.stroke(); },
+    g => { E(g, 54, 59, 1.6, 1.6, "#ff2a1a"); E(g, 74, 59, 1.6, 1.6, "#ff2a1a"); });
+  T.vangMa = tex(g => { R(g, 0, 0, 128, 128, "#c9a227"); R(g, 30, 30, 68, 68, "#b8862a"); g.strokeStyle = "#a01818"; g.lineWidth = 6; g.strokeRect(38, 38, 52, 52); E(g, 64, 64, 12, 12, "#a01818"); for (let i = 0; i < 300; i++) R(g, Math.random() * 128, Math.random() * 128, 2, 2, "rgba(60,30,0,.25)"); });
+  T.ashT = tex(g => { R(g, 0, 0, 128, 128, "#1a1714"); for (let i = 0; i < 700; i++) R(g, Math.random() * 128, Math.random() * 128, 2, 2, `rgba(120,110,100,${Math.random() * .3})`); });
+  T.riceT = tex(g => { R(g, 0, 0, 128, 128, "#e8e2d2"); for (let i = 0; i < 900; i++) E(g, Math.random() * 128, Math.random() * 128, 3, 1.5, "#fffaf0"); });
+  T.moonQ = texE(g => { R(g, 0, 0, 128, 128, "#10172b"); const c = g.createRadialGradient(64, 64, 10, 64, 64, 62); c.addColorStop(0, "rgba(150,160,190,.5)"); c.addColorStop(1, "rgba(150,160,190,0)"); g.fillStyle = c; g.fillRect(0, 0, 128, 128); E(g, 64, 64, 26, 26, "#d9dde8"); E(g, 56, 58, 6, 5, "#b7bccb"); E(g, 72, 70, 8, 6, "#bfc3d0"); E(g, 66, 50, 4, 3, "#b7bccb"); },
+    g => { const c = g.createRadialGradient(64, 64, 10, 64, 64, 62); c.addColorStop(0, "rgba(150,160,190,.45)"); c.addColorStop(1, "rgba(150,160,190,0)"); g.fillStyle = c; g.fillRect(0, 0, 128, 128); E(g, 64, 64, 26, 26, "#e8ecf6"); });
+  T.winLit = texE(g => { R(g, 0, 0, 128, 128, "#c89a4a"); R(g, 60, 0, 8, 128, "#3a2a14"); R(g, 0, 60, 128, 8, "#3a2a14"); }, g => { R(g, 0, 0, 128, 128, "#b8823a"); R(g, 60, 0, 8, 128, "#000"); R(g, 0, 60, 128, 8, "#000"); });
+  T.silT = tex(g => { R(g, 0, 0, 128, 128, "#07080b"); });
+  T.moatW = tex(g => { R(g, 0, 0, 128, 128, "#0b1410"); for (let i = 0; i < 60; i++) R(g, Math.random() * 128, Math.random() * 128, 10 + Math.random() * 30, 1, "rgba(120,150,140,.18)"); });
+}
+for (const id of Object.keys(MAPDEFS)) if (Array.isArray(MAPDEFS[id].tex) && !MAPDEFS[id].tex.includes(buildEerieTex)) MAPDEFS[id].tex.push(buildEerieTex);
+schoolModel = (o => function (v, s) {
+  if (s.k !== "sc_incense") return o(v, s);
+  const K = M * 1.6, f0 = facing(s.rot || 0), X = XF(s.x, 0, s.y, f0.c, f0.s, K), sd = s.seed || 0;
+  const br = T.metal, ash = T.ashT || T.clBlack, stick = T.clRed || T.darkwood, tip = T.flame || stick, blk = T.clBlack || T.darkwood, wh = T.clWhite || T.paper;
+  pbox(v, X, -.34, 0, -.34, .34, .004, .3, ash);   // vệt tro, tàn nhang rơi vãi
+  // bát hương đồng đen kịt, nứt
+  pcyl(v, X, 0, 0, 0, .03, .09, .1, 14, br); pcyl(v, X, 0, 0, .03, .15, .1, .14, 14, br); pcyl(v, X, 0, 0, .15, .17, .14, .145, 14, br); pcyl(v, X, 0, 0, .14, .162, .128, .128, 14, ash);
+  pbox(v, X, .135, .06, -.004, .15, .16, .004, blk); pbox(v, X, -.12, .08, .06, -.105, .15, .07, blk);
+  // nén nhang cháy dở, cong vẹo — đầu đỏ rực
+  for (let i = 0; i < 5; i++) { const a = i * 1.3 + sd * 3, x = Math.cos(a) * .045, z = Math.sin(a) * .045, h = i < 3 ? .5 + i * .05 : .24, lean = (i - 2) * .02;
+    pbox(v, X, x - .005, .16, z - .005, x + .005 + lean * .3, h * .6, z + .005, stick); pbox(v, X, x - .005 + lean * .3, h * .6, z - .005, x + .005 + lean, h, z + .005, stick);
+    if (i < 3) pbox(v, X, x - .008 + lean, h, z - .008, x + .008 + lean, h + .03, z + .008, tip); }
+  // di ảnh trắng đen, khung đen, nơ tang
+  const pz = -.24; pbox(v, X, -.17, 0, pz - .03, .17, .46, pz, blk);
+  lq(v, X, [[-.14, .43, pz + .002, 0, 0], [.14, .43, pz + .002, 1, 0], [.14, .05, pz + .002, 1, 1], [-.14, .05, pz + .002, 0, 1]], [0, 0, 1], T.diAnh || wh);
+  lq(v, X, [[.14, .43, pz - .032, 0, 0], [-.14, .43, pz - .032, 1, 0], [-.14, .05, pz - .032, 1, 1], [.14, .05, pz - .032, 0, 1]], [0, 0, -1], T.diAnh || wh);   // hai mặt: nhìn từ phía nào cũng thấy
+  for (const sx of [-1, 1]) pbox(v, X, sx * .17 - .025, .4, pz, sx * .17 + .025, .46, pz + .02, blk);
+  pbox(v, X, -.06, .44, pz, .06, .48, pz + .025, blk); 
+  // hai cây nến trắng chảy sáp
+  for (const sx of [-1, 1]) { const x = sx * .23, z = .02, hh = .16 + (sx > 0 ? .05 : 0); pcyl(v, X, x, z, 0, .006, .05, .05, 10, wh); pcyl(v, X, x, z, 0, hh, .025, .022, 10, wh); pcyl(v, X, x + .02, z, hh * .3, hh * .9, .006, .006, 4, wh); pcyl(v, X, x, z, hh, hh + .055, .013, 0, 6, tip); }
+  // bát cơm cắm đũa (cúng người chết)
+  pcyl(v, X, .14, .16, 0, .06, .04, .07, 12, wh); pcyl(v, X, .14, .16, .06, .085, .065, .03, 12, T.riceT || wh);
+  pbox(v, X, .125, .06, .155, .133, .32, .163, T.darkwood); pbox(v, X, .147, .06, .158, .155, .32, .166, T.darkwood);
+  // vàng mã rải quanh
+  for (let i = 0; i < 7; i++) { const a = sd * 9 + i * 2.4, r = .32 + (i % 3) * .1, P = X.p(Math.cos(a) * r, 0, Math.sin(a) * r), ff = facing(a * 1.7), Q = XF(P[0], 0, P[2], ff.c, ff.s, K);
+    pbox(v, Q, -.06, .002 + i * .0005, -.045, .06, .005 + i * .0005, .045, T.vangMa || T.gold || wh); }
+})(schoolModel);
+function incenseAt(f, x, y) {
+  f.sprites.push({ x, y, k: "sc_incense", rot: Math.atan2(player.y - y, player.x - x) + Math.PI / 2, seed: Math.random(), deco: 1, noSolidify: 1, incense: 1 });
+  f.lights.push({ x, y, h: .35, i: .45, r: 1, g: .32, b: .12, f: 1.3, _incense: 1, _flU: 1e12, _flD: -.85 });
+  if (f === F) buildFloorMesh(F);
+}
+// tới gần bát hương: tiếng khấn rì rầm, nhang lóe đỏ, di ảnh như đang nhìn theo
+gameStep = (o => function (dt) {
+  o(dt);
+  try { if (!S.started || S.paused || S.ending) return;
+    for (const s of F.sprites) if (s.incense && !s._heard && Math.hypot(s.x - P1.x, s.y - P1.y) < 2.6) { s._heard = 1;
+      noise(2.2, 380, .18, .8); tone(98, 0, 2.4, .035, "sine"); tone(103, .3, 2.2, .03, "sine"); flicker(.4);
+      say(["...Có tiếng ai đó khấn rì rầm ngay bên tai. Gọi đúng tên bạn.", "Người trong di ảnh... trông giống hệt bạn.", "Nén nhang tự dưng cháy bùng lên. Bát cơm cắm đũa vẫn còn ấm."][(Math.random() * 3) | 0]); }
+  } catch (e) {}
+})(gameStep);
+function respawnSpot(f) {
+  const W = f.w, ok = (x, y) => { const c = f.grid[y]?.[x]; return c === "." || c === "Ð"; };
+  const sx = Math.floor(player.x), sy = Math.floor(player.y), seen = new Uint8Array(W * f.h), q = [[sx, sy]]; seen[sy * W + sx] = 1; const cells = [];
+  while (q.length) { const [x, y] = q.pop(); cells.push([x, y]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (ok(nx, ny) && !seen[ny * W + nx]) { seen[ny * W + nx] = 1; q.push([nx, ny]); } } }
+  const gd = (x, y) => { let m = 99; for (const g of ghosts) if (g.floor === f.id && !(g.gone > t)) m = Math.min(m, Math.hypot(g.x - x, g.y - y)); return m; };
+  const good = cells.filter(([x, y]) => f.grid[y][x] === "." && canStand(x + .5, y + .5) && !(f.sprites.some(s => s.act && Math.hypot(s.x - x - .5, s.y - y - .5) < .8)));
+  good.sort(() => Math.random() - .5);
+  for (const need of [[10, 9], [7, 6], [4, 4], [0, 0]]) { const c = good.find(([x, y]) => Math.hypot(x + .5 - player.x, y + .5 - player.y) >= need[0] && gd(x + .5, y + .5) >= need[1]); if (c) return { x: c[0] + .5, y: c[1] + .5 }; }
+  return null;
+}
+jumpScare = (o => function (after) {
+  const who = player, hit = !COOP && who === P1 && (who.invuln || 0) >= 1.9 && who.hp > 0, x0 = who.x, y0 = who.y, f0 = F;
+  return o.call(this, () => {
+    if (after) after();
+    try {
+      if (!hit || S.ending || P1.dead || P1.hp <= 0 || F !== f0) return;
+      if (P1.hidden) return;
+      const p = respawnSpot(F); if (!p) return;
+      incenseAt(F, x0, y0);
+      P1.x = p.x; P1.y = p.y; P1.a = Math.random() * Math.PI * 2; P1.pitch = 0; P1.invuln = Math.max(P1.invuln, 2.5);
+      for (const g of ghosts) if (g.floor === F.id) { g.hunt = 0; g.state = "patrol"; }
+      flicker(1); noise(.4, 300, .4, .6);
+      setTimeout(() => say("Bạn choàng tỉnh ở một nơi lạ hoắc... Chỗ bạn vừa ngã xuống giờ có bát hương, nén nhang còn nghi ngút khói."), 300);
+    } catch (e) { console.warn(e); }
+  });
+})(jumpScare);
+// ===== bản 94: CỔNG THÀNH LÂU ĐÀI — vòm đá có đá khóa, trụ cổng, đường hầm tối, song sắt chông nhọn kéo lên được, đuốc hai bên, nhìn ra bầu trời đêm =====
+buildProp = (o => function (v, c, X, tex, f) {
+  if (c !== "k" || MAPID !== "castle" || !f?.niceGate) return o.apply(this, arguments);
+  const D = PROP_DEPTH[c]; if (f._gateTok === f.blocks) return D; f._gateTok = f.blocks;
+  const ks = []; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.grid[y][x] === "k") ks.push([x, y]);
+  if (!ks.length) return D;
+  let fx = 0, fz = 0; for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (f.grid[ks[0][1] + dy]?.[ks[0][0] + dx] === ".") { fx = dx; fz = dy; break; }
+  const cx = ks.reduce((a, b) => a + b[0], 0) / ks.length + .5, cy = ks.reduce((a, b) => a + b[1], 0) / ks.length + .5;
+  const G = XF(cx + fx * .5, 0, cy + fz * .5, fz, -fx), hw = ks.length / 2, H = hOf(f, ks[0][0] + fx, ks[0][1] + fz) || 4;
+  const st = T.stoneW || T.stone, dk = T.stoneWB || st, iron = T.metal, wd = T.darkwood, R0 = hw, spring = Math.min(1.5, H * .35), top = spring + R0;
+  // tường phía trên vòm (cắt thành dải để khoét lỗ vòm bán nguyệt)
+  const N = 24; for (let i = 0; i < N; i++) { const x0 = -hw + i * 2 * hw / N, x1 = x0 + 2 * hw / N, xm = (x0 + x1) / 2, a = spring + Math.sqrt(Math.max(0, R0 * R0 - xm * xm)); pbox(v, G, x0, a, -.95, x1, H, .0, st); }
+  // đường hầm tối phía sau cổng + nền đá + trời đêm cuối hầm
+  const TL = 1.7;   // đường hầm cổng xuyên qua tường thành dày
+  pbox(v, G, -hw, -.01, -TL, hw, 0, 0, T.cCobble || st);
+  for (const s of [-1, 1]) { pbox(v, G, s * hw - (s > 0 ? .04 : 0), 0, -TL, s * hw + (s < 0 ? .04 : 0), top, 0, dk); for (let z = -.5; z > -TL; z -= .7) pbox(v, G, s > 0 ? hw - .1 : -hw, 0, z - .12, s > 0 ? hw : -hw + .1, top, z, st); }
+  pbox(v, G, -hw, top - .02, -TL, hw, top + .3, -.9, dk); for (let z = -1.1; z > -TL; z -= .5) pbox(v, G, -hw, top - .14, z - .08, hw, top, z, st);
+  pbox(v, G, -hw, top - .5, -TL - .1, hw, top + .3, -TL + .05, st);   // vòm cửa ngoài
+  gateVista(v, G, hw, TL, top, f);
+  // trụ cổng + chân trụ + đá vòm (voussoir) + đá khóa
+  for (const s of [-1, 1]) { pbox(v, G, s > 0 ? hw : -hw - .3, 0, -.05, s > 0 ? hw + .3 : -hw, spring + .1, .16, dk); pbox(v, G, s > 0 ? hw - .02 : -hw - .34, 0, -.06, s > 0 ? hw + .34 : -hw + .02, .25, .2, st); pbox(v, G, s > 0 ? hw - .02 : -hw - .34, spring - .02, -.06, s > 0 ? hw + .34 : -hw + .02, spring + .1, .2, st); }
+  const K = 13; for (let i = 0; i < K; i++) { const a0 = Math.PI * i / K + .012, a1 = Math.PI * (i + 1) / K - .012, am = (a0 + a1) / 2, key = i === (K >> 1), r1 = R0, r2 = R0 + (key ? .42 : .3);
+    const xa = -Math.cos(am), ya = Math.sin(am), w = (a1 - a0) * (r1 + r2) / 2 / 2;
+    const cxm = xa * (r1 + r2) / 2, cym = spring + ya * (r1 + r2) / 2, hl = (r2 - r1) / 2;
+    // khối đá quay theo hướng bán kính (xấp xỉ bằng 2 hộp nhỏ chồng lệch)
+    for (let k = 0; k < 3; k++) { const tt = -hl + (k + .5) * (2 * hl / 3), px = cxm + xa * tt, py = cym + ya * tt, ww = w * (1 + tt * .25); pbox(v, G, px - ww, py - hl / 3, -.04, px + ww, py + hl / 3, key ? .22 : .15, key ? st : dk); }
+  }
+  // song sắt (portcullis): kéo lên khi cổng mở
+  const lift = S.gateOpen ? top - .25 : 0, bz0 = .02, bz1 = .07;
+  for (let x = -hw + .12; x < hw - .05; x += .19) { pbox(v, G, x - .022, lift + .12, bz0, x + .022, top + .4, bz1, iron); pcyl(v, G, x, (bz0 + bz1) / 2, lift, lift + .12, 0, .03, 5, iron); }
+  for (let y = .45; y < top; y += .48) pbox(v, G, -hw + .05, lift + y, bz0 - .02, hw - .05, lift + y + .06, bz1 + .02, iron);
+  // xích kéo cổng hai bên + tời gỗ
+  for (const s of [-1, 1]) { for (let y = spring + .1; y < H - .2; y += .12) pbox(v, G, s * (hw + .55) - .02, y, .1, s * (hw + .55) + .02, y + .08, .14, iron); pcyl(v, G, s * (hw + .55), .12, H - .5, H - .2, .12, .12, 10, wd); }
+  // đuốc hai bên cổng (giá sắt + ngọn lửa)
+  for (const s of [-1, 1]) { const x = s * (hw + .9); pbox(v, G, x - .04, 1.35, 0, x + .04, 1.43, .2, iron); pcyl(v, G, x, .2, 1.3, 1.6, .035, .05, 7, wd); pcyl(v, G, x, .2, 1.6, 1.82, .06, 0, 7, T.fire || T.flame || wd); }
+  if (!f._gateLit) { f._gateLit = 1; for (const s of [-1, 1]) { const p = G.p(s * (hw + .9), 1.7, .3); f.lights.push({ x: p[0], y: p[2], h: 1.7, i: .7, r: 1, g: .55, b: .2, f: 1.4 }); } }
+  return D;
+})(buildProp);
+extendMaps = (o => function () { const r = o.apply(this, arguments); if (MAPID === "castle") for (const f of Object.values(FLOORS)) if (!f.outdoor && f.grid.some(row => row.includes("k"))) f.niceGate = 1; return r; })(extendMaps);
+// ===== bản 95: NGƯỜI CHƠI ĐỨNG IM (AFK) → MA KHÔNG ĐỨNG IM THEO: nó lần dần tới chỗ bạn, vòng tìm hẹp lại theo thời gian =====
+const AFK = { t: 0, x: 0, y: 0, a: 0, p: 0, tick: 0, said: 0 };
+gameStep = (o => function (dt) {
+  o(dt);
+  try {
+    if (!S.started || S.ending || S.paused || COOP || (!S.woke && MAPID !== "school")) { AFK.t = 0; return; }
+    const p = P1, still = Math.hypot(p.x - AFK.x, p.y - AFK.y) < .02 && Math.abs(p.a - AFK.a) < .02 && Math.abs((p.pitch || 0) - AFK.p) < .02;
+    AFK.x = p.x; AFK.y = p.y; AFK.a = p.a; AFK.p = p.pitch || 0;
+    if (!still) { AFK.t = 0; AFK.said = 0; return; }
+    AFK.t += dt; if (AFK.t < 8) return;
+    if ((AFK.tick -= dt) > 0) return; AFK.tick = .5;
+    if (MAPID === "school") { if (AFK.t > 12 && ghosts.length && !ghosts.some(g => g.mode === "hunt")) { scAgitate(1); AFK.said || (AFK.said = 1, say("...Tiếng gió rít ngoài hành lang to dần. Có thứ đang tìm tới chỗ bạn đứng.")); } return; }
+    const r = Math.max(.5, 7 - (AFK.t - 8) * .25);   // càng đứng lâu, nó càng đoán trúng chỗ
+    if (!AFK.fld || AFK.fF !== F || (AFK.fT -= .5) <= 0) {   // bản đồ khoảng cách (BFS) tới điểm nghi ngờ quanh người chơi — ma đi vòng tường, qua cửa
+      let hx = p.x, hy = p.y; for (let k = 0; k < 12; k++) { const a = Math.random() * 6.283, d = Math.random() * r, x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d; if (free(x, y)) { hx = x; hy = y; break; } }
+      const W = F.w, H = F.h, D = new Int16Array(W * H).fill(-1), q = [], sx = Math.floor(hx), sy = Math.floor(hy), pass = (x, y) => { const c = F.grid[y]?.[x]; return c === "." || c === SC_DR || c === "Ð"; };
+      D[sy * W + sx] = 0; q.push(sx, sy); for (let h = 0; h < q.length; h += 2) { const x = q[h], y = q[h + 1], dd = D[y * W + x]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H || D[ny * W + nx] >= 0 || !pass(nx, ny)) continue; D[ny * W + nx] = dd + 1; q.push(nx, ny); } }
+      AFK.fld = D; AFK.fF = F; AFK.fT = 3; AFK.hx = hx; AFK.hy = hy;
+    }
+    let near = false; const D = AFK.fld, W = F.w;
+    for (const g of ghosts) {
+      if (g.floor !== F.id || g.gone > t || g.ko) continue;
+      let cx = Math.floor(g.x), cy = Math.floor(g.y), wx = AFK.hx, wy = AFK.hy;
+      if (D[cy * W + cx] > 2) { for (let k = 0; k < 3; k++) { let b = null, bv = D[cy * W + cx]; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = D[(cy + dy) * W + cx + dx]; if (v >= 0 && v < bv) { bv = v; b = [cx + dx, cy + dy]; } } if (!b) break; [cx, cy] = b; } wx = cx + .5; wy = cy + .5; }
+      g.hx = wx; g.hy = wy; g.hunt = t + 2; g.tx = wx; g.ty = wy; g.lx = wx; g.ly = wy; g.lost = 0; if (g.state === "patrol" || g.state === "idle") g.state = "search";
+      if (Math.hypot(g.x - p.x, g.y - p.y) < 9) near = true;
+    }
+    // đứng quá lâu mà tầng này không có ma → một con lần theo cầu thang tới
+    if (AFK.t > 30 && !ghosts.some(g => g.floor === F.id) && ghosts.length) { const g = ghosts[(Math.random() * ghosts.length) | 0]; if (g.floor !== F.id && F.arriveX != null) { g.floor = F.id; g.x = F.arriveX; g.y = F.arriveY; g.arrive = 0; noise(.6, 150, .5, .7); } }
+    if (!AFK.said && AFK.t > 14) { AFK.said = 1; say(near ? "...Tiếng bước chân đang lại gần. Đứng yên không giúp gì đâu." : "...Ở đâu đó, có thứ đang lần theo hơi thở của bạn."); }
+  } catch (e) { console.warn(e); }
+})(gameStep);
+// ===== bản 95: CẢNH NGOÀI CỬA SỔ "XỊN" — trời sao liền mạch, trăng, rặng cây/núi đen in bóng, nhà xa còn le lói đèn =====
+winView = (o => function (v, f, X, x, y, nx, ny, fh, roomWall) {
+  const a = T.r_view, b = T.r_sky; if (T.skyN) { T.r_view = T.skyN; T.r_sky = T.skyN; }
+  let r; try { r = o.apply(this, arguments); } finally { T.r_view = a; T.r_sky = b; }
+  if (!r || !T.skyN) return r;
+  try {
+    const dx = nx - x, dy = ny - y, sx = -dy, sy = dx, out = (cx, cy) => { const c = f.grid[cy]?.[cx]; return c === undefined || (c !== "." && c !== "Ð" && c !== "I" && !(c in STAIRS) && f.room[cy * f.w + cx] == null); };
+    let D = 0; for (let k = 1; k <= 7; k++) { let ok = true; for (let l = -2; l <= 2; l++) if (!out(nx + dx * k + sx * l, ny + dy * k + sy * l)) ok = false; if (!ok) break; D = k; }
+    const gy = VIEW_Y[f.id] ?? 0, Dd = D + .9, L = 2.45, Hs = gy + 7, z0 = -Dd + .06, sil = T.silT || T.clBlack, rnd2 = k => h32(nx, ny, 50 + k);
+    // trăng (một số cửa sổ mới thấy)
+    if (rnd2(0) < .45) { const mx = (rnd2(1) - .5) * 2.4, my = gy + 2.6 + rnd2(2) * 2, ms = .5 + rnd2(3) * .3; lq(v, X, [[mx - ms, my + ms, z0, 0, 0], [mx + ms, my + ms, z0, 1, 0], [mx + ms, my - ms, z0, 1, 1], [mx - ms, my - ms, z0, 0, 1]], [0, 0, 1], T.moonQ || T.skyN); }
+    const city = MAPID === "hospital" || MAPID === "school" || MAPID === "factory";
+    if (city) {   // dãy nhà xa in bóng, vài ô cửa còn sáng
+      for (let i = 0; i < 9; i++) { const x0 = -L + i * (2 * L / 9), w = 2 * L / 9 - .05, h = 1.2 + rnd2(10 + i) * 3.2, zb = z0 + .15 + rnd2(20 + i) * .4;
+        pbox(v, X, x0, gy, zb, x0 + w, gy + h, zb + .1, sil);
+        for (let wy = gy + .5; wy < gy + h - .3; wy += .45) for (let wx = x0 + .1; wx < x0 + w - .15; wx += .22) if (h32(nx * 7 + i, ny, wy * 10 + wx * 30) < .14) lq(v, X, [[wx, wy + .16, zb + .102, 0, 0], [wx + .1, wy + .16, zb + .102, 1, 0], [wx + .1, wy, zb + .102, 1, 1], [wx, wy, zb + .102, 0, 1]], [0, 0, 1], T.winLit || T.flame); }
+    } else {   // rặng thông + cây chết đen kịt in trên nền trời, núi xa phía sau
+      for (let i = 0; i < 4; i++) { const mx = -L + (i + rnd2(30 + i)) * (2 * L / 4), mh = 1.5 + rnd2(34 + i) * 1.8; pcyl(v, X, mx, z0 + .5, gy, gy + mh, 1.4, .05, 5, sil); }
+      for (let i = 0; i < 14; i++) { const tx = -L + .1 + i * (2 * L / 14) + (rnd2(40 + i) - .5) * .2, tz = z0 + .9 + rnd2(60 + i) * 1.2, th = 1.2 + rnd2(80 + i) * 2.2;
+        if (rnd2(100 + i) < .75) { pcyl(v, X, tx, tz, gy, gy + th * .25, .04, .03, 5, sil); for (let k = 0; k < 4; k++) { const y0 = gy + th * (.18 + k * .2), rr = .38 - k * .08; pcyl(v, X, tx, tz, y0, y0 + th * .32, rr, 0, 7, sil, null); } }
+        else { pcyl(v, X, tx, tz, gy, gy + th, .05, .015, 5, sil); for (let k = 0; k < 4; k++) { const y = gy + th * (.4 + k * .13), s2 = k % 2 ? 1 : -1; pbox(v, X, Math.min(tx, tx + s2 * .35), y, tz - .01, Math.max(tx, tx + s2 * .35), y + .025, tz + .01, sil); } } }
+      if (MAPID === "castle") for (let i = 0; i < 3; i++) { const tx = (rnd2(120 + i) - .5) * 3.6, tz = z0 + .4; pbox(v, X, tx - .18, gy, tz, tx + .18, gy + 2.5 + rnd2(124 + i), tz + .3, sil); pcyl(v, X, tx, tz + .15, gy + 2.5 + rnd2(124 + i), gy + 3.4 + rnd2(124 + i), .28, 0, 6, sil); }   // tháp canh xa
+    }
+  } catch (e) {}
+  return r;
+})(winView);
+
+// cảnh bên ngoài cổng thành: cầu treo gỗ bắc qua hào nước đen, con đường đất dẫn vào rừng chết, giá treo cổ, mộ hoang, núi xa, trăng to — tất cả dưới bầu trời sao
+function gateVista(v, G, hw, TL, top, f) {
+  const z0 = -TL, sil = T.silT || T.clBlack || T.darkwood, wd = T.darkwood, iron = T.metal, st = T.stoneW || T.stone, gr = T.r_ground || T.dirt || T.cCobble || st, sk = T.skyN;
+  const box = (a, b, c, d, e, g2, m) => pbox(v, G, a, b, c, d, e, g2, m), Q = (pts, n, m) => lq(v, G, pts, n, m);
+  // bầu trời bao quanh (hộp lớn) + trăng
+  if (sk) { const X0 = -9, X1 = 9, Z1 = z0 - 10, Y0 = -2, Y1 = 6.5;
+    Q([[X0, Y1, Z1, 0, 0], [X1, Y1, Z1, 6, 0], [X1, Y0, Z1, 6, 2], [X0, Y0, Z1, 0, 2]], [0, 0, 1], sk);
+    Q([[X0, Y1, z0, 0, 0], [X0, Y1, Z1, 5, 0], [X0, Y0, Z1, 5, 2], [X0, Y0, z0, 0, 2]], [1, 0, 0], sk);
+    Q([[X1, Y1, Z1, 0, 0], [X1, Y1, z0, 5, 0], [X1, Y0, z0, 5, 2], [X1, Y0, Z1, 0, 2]], [-1, 0, 0], sk);
+    Q([[X0, Y1, z0, 0, 0], [X1, Y1, z0, 6, 0], [X1, Y1, Z1, 6, 5], [X0, Y1, Z1, 0, 5]], [0, -1, 0], sk);
+    if (T.moonQ) Q([[1.2, 5.2, z0 - 7.5, 0, 0], [3.6, 5.2, z0 - 7.5, 1, 0], [3.6, 2.8, z0 - 7.5, 1, 1], [1.2, 2.8, z0 - 7.5, 0, 1]], [0, 0, 1], T.moonQ); }
+  // hào nước đen + bờ đá
+  const zm0 = z0 - .05, zm1 = z0 - 1.9;
+  Q([[-9, -.9, zm0, 0, 0], [9, -.9, zm0, 6, 0], [9, -.9, zm1, 6, 1], [-9, -.9, zm1, 0, 1]], [0, 1, 0], T.moatW || sil);
+  box(-9, -.9, zm0 - .02, -hw - .1, 0, zm0, st); box(hw + .1, -.9, zm0 - .02, 9, 0, zm0, st);
+  // cầu treo: ván gỗ, dầm, xích kéo lên tường thành
+  for (let z = zm0; z > zm1 - .3; z -= .24) box(-hw + .1, -.08, z - .22, hw - .1, 0, z, wd);
+  for (const sx of [-1, 1]) { box(sx * (hw - .1) - .06, -.18, zm1 - .3, sx * (hw - .1) + .06, .02, zm0, wd);
+    const n = 14; for (let i = 0; i < n; i++) { const k = i / n, y = .1 + k * (top + .6), z = zm1 + .2 + k * (zm0 - zm1 - .2); box(sx * (hw - .05) - .02, y, z - .04, sx * (hw - .05) + .02, y + .1, z + .04, iron); } }
+  // đất bên kia hào + con đường đất
+  const zg = zm1 - .3, ZE = z0 - 10;
+  Q([[-9, 0, zg, 0, 0], [9, 0, zg, 8, 0], [9, 0, ZE, 8, 4], [-9, 0, ZE, 0, 4]], [0, 1, 0], gr);
+  box(-9, -.9, zg - .02, 9, 0, zg + .02, st);
+  for (let z = zg; z > ZE + 1; z -= 1.3) { const w = .9 + Math.sin(z * .7) * .15, cx = Math.sin(z * .18) * 1.2; box(cx - w, .002, z - 1.3, cx + w, .01, z, T.dirt || T.cCobble || gr); }
+  // đèn lồng treo trên cột gỗ đầu cầu
+  for (const sx of [-1, 1]) { const x = sx * (hw + .6), z = zg - .6; box(x - .07, 0, z - .07, x + .07, 2.2, z + .07, wd); box(x - .07, 2.1, z - .07, x + sx * .5, 2.18, z + .07, wd); pcyl(v, G, x + sx * .45, z, 1.75, 2.05, .09, .09, 6, iron); pcyl(v, G, x + sx * .45, z, 1.8, 1.98, .06, .06, 6, T.flame || iron); }
+  // giá treo cổ bên đường, dây thừng lủng lẳng
+  { const x = -3.2, z = zg - 2.6; box(x - .12, 0, z - .12, x + .12, 3.2, z + .12, wd); box(x - .12, 3.0, z - .12, x + 1.6, 3.22, z + .12, wd); box(x + .2, 2.3, z - .08, x + .3, 3.0, z + .08, wd);
+    box(x + 1.38, 1.9, z - .015, x + 1.41, 3.0, z + .015, T.rope || T.paper || wd); pcyl(v, G, x + 1.395, z, 1.75, 1.95, .09, .07, 8, T.rope || T.paper || wd); }
+  // mộ hoang nghiêng ngả
+  for (let i = 0; i < 9; i++) { const x = 2.4 + (i % 3) * 1.1 + Math.sin(i * 3.1) * .3, z = zg - 1.8 - ((i / 3) | 0) * 1.3, h = .5 + (i * 37 % 5) * .1, lean = Math.sin(i * 1.9) * .06; box(x - .25, 0, z - .08, x + .25, h, z + .08, st); box(x - .25 + lean, h, z - .08, x + .25 + lean, h + .12, z + .08, st); }
+  // rừng chết + thông đen hai bên đường, dày dần về xa
+  for (let i = 0; i < 46; i++) { const side = i % 2 ? 1 : -1, z = zg - 1 - (i * 7.31 % 7.2), x = side * (1.6 + (i * 3.77 % 1) * 1.2 + (i * 5.13 % 6)), h = 2.2 + (i * 2.17 % 1) * 2.6;
+    if (Math.abs(x + 3.2) < 1.2 && Math.abs(z - (zg - 2.6)) < 1.2) continue; if (x > 1.8 && x < 5.5 && z < zg - 1.2 && z > zg - 5.6) continue;
+    if (i % 3) { pcyl(v, G, x, z, 0, h * .3, .1, .07, 6, sil); for (let k = 0; k < 4; k++) { const y0 = h * (.2 + k * .19), rr = .75 - k * .15; pcyl(v, G, x, z, y0, y0 + h * .34, rr, 0, 8, sil, null); } }
+    else { pcyl(v, G, x, z, 0, h, .12, .03, 6, sil); for (let k = 0; k < 5; k++) { const y = h * (.35 + k * .12), a = i + k * 2.3, Lb = 1.2 - k * .18, P = [Math.cos(a), Math.sin(a)]; for (let s2 = 0; s2 < 4; s2++) { const t0 = s2 / 4, t1 = (s2 + 1) / 4; box(x + Math.min(P[0] * Lb * t0, P[0] * Lb * t1) - .03, y + s2 * .12, z + Math.min(P[1] * Lb * t0, P[1] * Lb * t1) - .03, x + Math.max(P[0] * Lb * t0, P[0] * Lb * t1) + .03, y + s2 * .12 + .05, z + Math.max(P[1] * Lb * t0, P[1] * Lb * t1) + .03, sil); } } } }
+  // dãy núi đen xa xa
+  for (let i = 0; i < 7; i++) { const x = -8 + i * 2.7, h = 2.6 + (i * 4.7 % 5) * .5; pcyl(v, G, x, z0 - 9.4, -1, h, 2.4, .15, 6, sil); }
+  // ánh trăng xanh lạnh rọi xuống đầu cầu (để thấy được cảnh vật)
+  if (!f._gateMoon) { f._gateMoon = 1; for (const [lx, lz, ii] of [[0, zm1, .9], [0, zg - 3.5, 1.2]]) { const p = G.p(lx, 0, lz); f.lights.push({ x: p[0], y: p[2], h: 3.5, i: ii, r: .45, g: .55, b: .85, f: .35 }); } }
+}
+
+// ===== bản 96: GẬY BÓNG CHÀY 3D thay cho gậy sắt — cầm trên tay (vung thật theo cung), nằm dưới sàn, có vệt máu + băng keo đen ở tay cầm =====
+W_ICON.bat = "M87 459 L100 449 L103 430 L191 340 L312 237 L363 200 L454 112 L463 91 L421 49 L400 58 L312 149 L275 200 L172 321 L82 409 L63 412 L53 425Z";
+W_SVG.club = "";
+const BAT = { sw: -9, draw: -9 };
+wAnim = (o => function (k) { if (k === "swing") BAT.sw = t; if (k === "draw") BAT.draw = t; return o(k); })(wAnim);
+buildPeopleTextures = (o => function () {
+  o();
+  T.batWood = tex(g => { R(g, 0, 0, 128, 128, "#b88a52"); for (let y = 0; y < 128; y += 2) R(g, 0, y, 128, 1, `rgba(${60 + rnd() * 40 | 0},${35 + rnd() * 25 | 0},10,${.12 + rnd() * .2})`);
+    for (let i = 0; i < 6; i++) { const x = rnd() * 128, y = rnd() * 128; E(g, x, y, 6 + rnd() * 14, 3 + rnd() * 6, "rgba(120,10,10,.75)"); E(g, x + 2, y + 1, 3, 2, "rgba(60,0,0,.9)"); }
+    for (let i = 0; i < 9; i++) R(g, rnd() * 128, rnd() * 128, 1.5, 6 + rnd() * 18, "rgba(100,8,8,.65)"); });
+  T.batTape = tex(g => { R(g, 0, 0, 128, 128, "#17171a"); for (let i = -128; i < 256; i += 9) { g.strokeStyle = "rgba(70,70,76,.5)"; g.lineWidth = 2; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke(); } for (let i = 0; i < 80; i++) R(g, rnd() * 128, rnd() * 128, 2, 2, "rgba(0,0,0,.5)"); });
+})(buildPeopleTextures);
+function batModel(v, X, k) {   // trục z: núm cán → đầu gậy
+  const W = T.batWood, B = T.batTape || T.dark, q = 1.3;
+  cylZ(v, X, 0, 0, -.16, -.15, .03, .03, 14, B, B); cylZ(v, X, 0, 0, -.15, -.14, .03, .021, 14, B, B);
+  cylZ(v, X, 0, 0, -.14, 0, .021, .021, 14, B, B);
+  cylZ(v, X, 0, 0, 0, .18, .021, .039, 16, W, W);
+  cylZ(v, X, 0, 0, .18, .28, .039, .047, 16, W, W);
+  cylZ(v, X, 0, 0, .28, .395, .047, .047, 16, W, W);
+  cylZ(v, X, 0, 0, .395, .41, .045, .026, 16, W, W);
+}
+function batView(v) {
+  const u = WPN.ui; if (!u || u.cur !== "club" || !S.started || player !== P1 || P1.dead || (typeof CUT !== "undefined" && CUT.on)) return;
+  const p = P1.pitch, a = P1.a, fw = [Math.cos(p) * Math.cos(a), Math.sin(p), Math.cos(p) * Math.sin(a)];
+  const eye = [P1.x, EYE + Math.sin(P1.bob) * .025 - (P1.hidden ? .05 : 0) + eyeOff(P1) + (P1.climb || 0) + CAM4D.ey, P1.y];
+  const K = [[0, -.1, 1.0, .15, -.2, .46, -.1], [.3, .55, 1.32, .26, -.12, .42, -.35], [.62, -.95, .5, -.08, -.22, .6, .2], [1, -.1, 1.0, .15, -.2, .46, -.1]];   // thời điểm, yaw, pitch, ox, oy, oz, roll
+  const s = (t - BAT.sw) / .46; let c = K[0];
+  if (s >= 0 && s < 1) { let i = 0; while (s > K[i + 1][0]) i++; const f = (s - K[i][0]) / (K[i + 1][0] - K[i][0]), e = f * f * (3 - 2 * f); c = K[i].map((q, j) => q + (K[i + 1][j] - q) * (i === 1 ? f : e)); }
+  const dr = t - BAT.draw < .35 ? 1 - (t - BAT.draw) / .35 : 0, bx = Math.sin(P1.bob * .5) * .006, by = -Math.abs(Math.cos(P1.bob * .5)) * .005 + Math.sin(t * 1.6) * .0014;
+  const X = camFrame(eye, fw, .6, c[3] + bx, c[4] + by - dr * .22, c[5], c[1], c[2] - dr * .6, c[6]);
+  batModel(v, X, 1); flHandModel(v, X);
+}
+swayMeshes = (o => function (v) { o(v); try { batView(v); } catch (e) {} })(swayMeshes);
+furniture = (o => function (v, s) {
+  if (s.k !== "w_club") return o(v, s);
+  const fc = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, fc.c, fc.s), W = T.batWood, B = T.batTape || T.dark;
+  const seg = [[-.42, -.4, .024, B], [-.4, -.2, .014, B], [-.2, -.05, .02, W], [-.05, .1, .027, W], [.1, .3, .033, W], [.3, .43, .035, W]];
+  for (const [x0, x1, r, m] of seg) pcylX(v, X, r + .002, 0, x0, x1, r, 12, m, m);
+})(furniture);
+
+// hình đầu riêng của từng con ma [rộng, cao, sâu] — kéo dài / dẹt / phình để nhìn là nhận ra ngay
+const HEAD_BY = { ghostFace: [.84, 1.22, .88], stalkerFace: [.86, 1.2, .9], countessFace: [.9, 1.06, .94], zombieFace: [1.14, .94, 1.06], vongFace: [.8, 1.34, .84], hFaceDoc: [1.18, 1.1, 1.12], hFacePat: [1.04, 1.0, 1.1],
+  foeBurnFace: [.9, .9, .95], foeButlerFace: [.86, 1.28, .94], foeCampFace: [1.18, .94, 1.0], foeKeeperFace: [1.1, 1.0, 1.02], foeMomFace: [.92, 1.12, .95], foeNurseFace: [.98, 1.16, .94], scBAface: [1.24, 1.12, 1.16], scTUface: [1.06, .96, 1.0] };
+humanoid = (o => function (v, X, opt, a) {
+  if (opt && opt.face && !opt.head) for (const k in HEAD_BY) if (T[k] === opt.face) { opt = Object.assign({}, opt, { head: HEAD_BY[k] }); break; }
+  return o.call(this, v, X, opt, a);
+})(humanoid);
+
+// ===== bản 97: HỒ NƯỚC LÀM LẠI — hồ tự nhiên có bậc sâu, hòn non bộ + thác, sen, lau sậy, đá bờ; lặn không cần đèn pin =====
+const POND_DEF = { c1: { x: 31.2, y: 20.6, r: 3.5, cloud: 7.4, rock: 1 }, h1: { x: 31.5, y: 25.5, r: 3.5 }, g1: { x: 25, y: 26, r: 3.9 }, f1: { x: 44.5, y: 77.5, r: 3.4, rock: 1 }, s1: { x: 23.5, y: 24.5, r: 3.8 } };
+const WY = -.16, POND = { was: 0, o2: 100, bt: 0, ov: null, bar: null, amb: 0 };
+const POND_LOOT = [
+  ["Dưới bùn có hộp thiếc rỉ sét: một cục pin còn nguyên.", "Một chuỗi bùa đồng chìm dưới đáy. Bạn thấy nhẹ người hẳn.", "Một cây kim gây mê buộc dây, bọc sáp kín nước.", "Một đồng xu cổ khắc hình người đàn bà bịt mắt. Hộp thiếc cạnh đó còn một ít pin."]
+];
+const _ph = (a, b) => { const t = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return t - Math.floor(t); };
+buildPeopleTextures = (o => function () {
+  const r = o.apply(this, arguments);
+  T.pondBed = texE((g, w, h) => { R(g, 0, 0, w, h, "#33564e"); for (let i = 0; i < 80; i++) E(g, rnd() * w, rnd() * h, 3 + rnd() * 9, 2 + rnd() * 6, `rgba(${30 + rnd() * 40 | 0},${70 + rnd() * 50 | 0},${55 + rnd() * 30 | 0},.5)`); for (let i = 0; i < 20; i++) E(g, rnd() * w, rnd() * h, 2 + rnd() * 4, 2 + rnd() * 3, "#6f7d70"); },
+    (g, w, h) => { for (let i = 0; i < 14; i++) E(g, rnd() * w, rnd() * h, 6 + rnd() * 12, 3 + rnd() * 6, "rgba(40,90,100,.7)"); });
+  T.pondWater = texE((g, w, h) => { R(g, 0, 0, w, h, "#0d3040"); for (let i = 0; i < 26; i++) { g.strokeStyle = "rgba(110,170,190,.35)"; g.lineWidth = 1.2; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 16, 2 + rnd() * 4, 0, 0, 7); g.stroke(); } },
+    (g, w, h) => { for (let i = 0; i < 18; i++) { g.strokeStyle = "rgba(70,130,160,.55)"; g.lineWidth = 1.5; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 16, 2 + rnd() * 4, 0, 0, 7); g.stroke(); } });
+  T.nunHabit = tex((g, w, h) => { R(g, 0, 0, w, h, "#0b0a0b"); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${28 + rnd() * 14 | 0},${26 + rnd() * 10 | 0},${30 + rnd() * 14 | 0},.55)`; g.fillRect(rnd() * w, 0, 2 + rnd() * 4, h); } });
+  T.nunFace = tex((g, w, h) => {
+    R(g, 0, 0, w, h, "#070606"); E(g, 64, 74, 31, 46, "#e4e1d9"); R(g, 0, 0, w, 30, "#070606"); R(g, 0, 112, w, 16, "#070606"); R(g, 44, 111, 40, 4, "#d8d5cd");
+    E(g, 64, 70, 23, 37, "#c8c4b9"); R(g, 38, 31, 52, 9, "#e9e6df"); R(g, 38, 40, 52, 2, "#a8a499");
+    const sh = g.createRadialGradient(64, 66, 6, 64, 70, 40); sh.addColorStop(0, "rgba(255,255,255,.12)"); sh.addColorStop(1, "rgba(30,28,30,.5)"); g.fillStyle = sh; g.beginPath(); g.ellipse(64, 70, 23, 37, 0, 0, 7); g.fill();
+  });
+  return r;
+})(buildPeopleTextures);
+FACE_STYLE.nunFace = function (g) {   // Ác Quỷ Ma Sơ: da xám xanh, mắt hõm đen phát vàng, môi mỏng tái, vết nứt quanh mắt
+  for (const x of [55, 73]) { _sock(g, x, 62, 7.5, 8.6); E(g, x, 62.5, 3.5, 3.5, "#d9b21c"); R(g, x - .6, 59.5, 1.2, 6, "#120a02"); }
+  g.fillStyle = "rgba(40,38,44,.35)"; for (const x of [55, 73]) { g.beginPath(); g.ellipse(x, 71, 7, 3, 0, 0, 7); g.fill(); }
+  _line(g, [[45, 53], [53, 56.5]], "#14100f", 1.7); _line(g, [[83, 53], [75, 56.5]], "#14100f", 1.7);
+  _line(g, [[64, 62], [62.5, 78], [65.5, 79]], "rgba(60,56,60,.6)", 1.2);
+  for (const x of [55, 73]) for (let i = 0; i < 3; i++) _crack(g, x + (i - 1) * 4, 69, 5, "rgba(40,30,34,.75)", .7, 6);
+  E(g, 64, 89.5, 9, 3, "#3b2124"); R(g, 56, 88.8, 16, 1.5, "#0b0405"); for (let i = 0; i < 7; i++) R(g, 57.5 + i * 2.1, 89.8, 1, 2.2 + (i % 2), "#bdb59f");
+  _line(g, [[56, 89], [53, 86]], "#0b0405", 1); _line(g, [[72, 89], [75, 86]], "#0b0405", 1);
+  return [[55, 62, 5.5, "#ffd23a"], [73, 62, 5.5, "#ffd23a"]];
+};
+HORROR_FACES.nunFace = [55, 73, 62, "#ffd23a"];
+HEAD_BY.nunFace = [.86, 1.2, .9];
+const _cloud = 1;
+buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
+  T.cloudCut = tex((g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 9; i++) { const x = rnd() * w, y = rnd() * h, r = 10 + rnd() * 16; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) for (let k = 0; k < 5; k++) { g.fillStyle = "rgba(34,40,62,1)"; g.beginPath(); g.ellipse(x + dx + (k - 2) * r * .6, y + dy + (k % 2) * 3, r, r * .5, 0, 0, 7); g.fill(); } } });
+  return r; })(buildPeopleTextures);
+function pondRim(v, X0, px, pz, seed, n) { for (let i = 0; i < n; i++) { const q = _ph(seed, i * 3.1), rr = .2 + .22 * _ph(seed + 7, i); psphere(v, X0, px + (q - .5) * .9, rr * .35, pz + (_ph(seed + 3, i) - .5) * .9, rr, 4, _ph(seed, i + 9) > .6 ? (T.stoneW || T.stone) : T.stone, .62); } }
+function pondCell(v, f, x, y) {
+  const L = t => LAYER.get(t), X0 = XF(0, 0, 0), P = f.lake, cs = P.cells, bed = cs.get(y * f.w + x), ST = T.stone || T.metal;
+  quad(v, [[x, -bed, y, 0, 0], [x + 1, -bed, y, 1, 0], [x + 1, -bed, y + 1, 1, 1], [x, -bed, y + 1, 0, 1]], [0, 1, 0], L(T.pondBed));
+  const wq = [[x, WY, y, 0, 0], [x + 1, WY, y, 1, 0], [x + 1, WY, y + 1, 1, 1], [x, WY, y + 1, 0, 1]];
+  quad(v, wq, [0, 1, 0], L(T.pondWater)); quad(v, wq.slice().reverse(), [0, -1, 0], L(T.pondWater));
+  for (const [dx, dy, a, b, n] of [[0, -1, [x, y], [x + 1, y], [0, 0, 1]], [1, 0, [x + 1, y], [x + 1, y + 1], [-1, 0, 0]], [0, 1, [x, y + 1], [x + 1, y + 1], [0, 0, -1]], [-1, 0, [x, y], [x, y + 1], [1, 0, 0]]]) {
+    const nb = cs.get((y + dy) * f.w + x + dx);
+    if (nb !== undefined) { if (nb > bed) quad(v, [[a[0], -bed, a[1], 0, 0], [b[0], -bed, b[1], 1, 0], [b[0], -nb, b[1], 1, 1], [a[0], -nb, a[1], 0, 1]], n.map(k => -k), L(ST)); continue; }
+    quad(v, [[a[0], 0, a[1], 0, 0], [b[0], 0, b[1], 1, 0], [b[0], -bed, b[1], 1, 1], [a[0], -bed, a[1], 0, 1]], n, L(ST));
+    const mx = (a[0] + b[0]) / 2 - dx * .06, mz = (a[1] + b[1]) / 2 - dy * .06, sd = x * 7.3 + y * 3.1 + dx * 2 + dy;
+    pondRim(v, X0, mx, mz, sd, 2);
+    if (_ph(sd, 5) > .45) for (let i = 0; i < 3; i++) { const rx = mx + dx * (.25 + .12 * i) + (_ph(sd, i) - .5) * .6 * Math.abs(dy), rz = mz + dy * (.25 + .12 * i) + (_ph(sd, i + 4) - .5) * .6 * Math.abs(dx), hh = 1 + _ph(sd, i + 8) * .5; pcyl(v, X0, rx, rz, 0, hh, .012, .008, 4, T.needles || T.fLeafA || ST); pcyl(v, X0, rx, rz, hh - .02, hh + .2, .032, .028, 5, T.dark || ST); }
+  }
+}
+function pondInstall() {
+  const MD0 = MAPDEFS[MAPID]; if (!MD0?.SPRITE_ACTS) return;
+  for (const f of Object.values(FLOORS)) {
+    const d = POND_DEF[f.id]; if (!d || f.lake) continue;
+    const cells = new Map(), list = [];
+    for (let y = Math.floor(d.y - d.r * 1.4); y <= Math.ceil(d.y + d.r * 1.4); y++) for (let x = Math.floor(d.x - d.r * 1.4); x <= Math.ceil(d.x + d.r * 1.4); x++) {
+      if (f.grid[y]?.[x] !== ".") continue; const dist = Math.hypot(x + .5 - d.x, y + .5 - d.y), th = Math.atan2(y + .5 - d.y, x + .5 - d.x), rr = d.r * (1 + .15 * Math.sin(2 * th + 1.3) + .1 * Math.sin(5 * th + .4) + .06 * Math.sin(3 * th));
+      if (dist >= rr) continue; const t = dist / rr, bed = t < .32 ? 1.8 : t < .62 ? 1.2 : .55; cells.set(y * f.w + x, bed); list.push([x, y, bed, th]);
+    }
+    if (list.length < 14) continue;
+    for (let i = f.sprites.length - 1; i >= 0; i--) { const s = f.sprites[i]; const dd = Math.hypot(s.x - d.x, s.y - d.y); if (!/door/.test(s.k || "") && ((!s.act && dd < d.r * 1.25 + .6) || (dd < d.r * 1.2 + .4 && (s.solid || s.deco || /^(sc_(c?tree|plant|bush)|r_)/.test(s.k || ""))))) f.sprites.splice(i, 1); }
+    f.lake = { cells, cx: d.x, cy: d.y, r: d.r }; if (d.cloud) f.cloudY = d.cloud;
+    f.sprites.push({ k: "pond_rock", x: d.x, y: d.y, base: 0, noCol: 1, rot: 0, seed: d.x, isl: d.rock ? 1 : 0 });
+    if (d.rock) for (const [ox, oy, sr] of [[0, 0, 1.0], [.75, 0, .6], [-.75, 0, .6], [0, .75, .6], [0, -.75, .6]]) f.sprites.push({ k: "r_col", x: d.x + ox, y: d.y + oy, solid: sr, deco: 1 });
+    const mids = list.filter(c => c[2] >= 1.2 && Math.hypot(c[0] + .5 - d.x, c[1] + .5 - d.y) > 1.5).sort((a, b) => a[3] - b[3]);
+    [0, .27, .53, .78].forEach((q, n) => { const c = mids[Math.min(mids.length - 1, Math.floor(q * mids.length))]; if (c) f.sprites.push({ k: "pond_loot", x: c[0] + .5, y: c[1] + .5, base: -c[2], aimH: [-c[2] - .2, -c[2] + 1.4], act: "pondLoot", reach: 1.9, wide: .55, noCol: 1, n, fid: f.id }); });
+  }
+  MD0.SPRITE_ACTS.pondLoot = s => {
+    if (s.taken) return; if (!player.crouch || !POND.under) return say("Nước hồ lạnh buốt. Phải lặn xuống sâu (bấm C) mới với tới được.");
+    s.taken = true; buildFloorMesh(F); tone(660, 0, .18, .03, "sine"); tone(990, .08, .22, .02, "sine");
+    if (s.n === 0 || s.n === 3) player.battery = Math.min(100, player.battery + (s.n === 3 ? 25 : 60)); else if (s.n === 1) player.hp = Math.min(D.hp, player.hp + 1); else if (typeof WPN !== "undefined") WPN.darts = Math.min(3, (WPN.darts || 0) + 1);
+    say(POND_LOOT[0][s.n]);
+  };
+  MD0.SPRITE_NAMES.pondLoot = "Nhặt vật dưới đáy hồ";
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { pondInstall(); } catch (e) { console.warn(e); } return r; })(extendMaps);
+furniture = (o => function (v, s) {
+  if (s.k === "pond_loot") { const X = XF(s.x, s.base, s.y, 1, 0), M = T.metal; pbox(v, X, -.17, 0, -.11, .17, .12, .11, M); pbox(v, X, -.18, .12, -.12, .18, .17, .12, T.batTape || T.dark || M); pbox(v, X, -.03, .08, .108, .03, .15, .125, T.gold || M); return; }
+  if (s.k !== "pond_rock") return o(v, s);
+  const P = F.lake, X = XF(s.x, 0, s.y, 1, 0), X0 = XF(0, 0, 0), ST = T.stone, SW = T.stoneW || T.stone, MOSS = T.fLeafA || T.needles || ST, BARK = T.bark || T.wood || T.dark, LEAF = T.needles || T.fLeafA || ST;
+  const H = (a, b) => _ph(a + s.seed, b);
+  if (s.isl) {
+  for (let L = 0; L < 6; L++) { const R0 = 1.05 - L * .16, n = 8 - L; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + L * .7 + H(L, i) * .5, rr = R0 * (.6 + H(L + 5, i) * .4), rad = .46 + .16 * H(L + 9, i) - L * .03; psphere(v, X, Math.cos(a) * rr, -1.75 + L * .62, Math.sin(a) * rr, rad, 4, (L + i) % 3 ? ST : SW, .72); } }
+  for (const [ox, oz, y0, n] of [[0, 0, -.2, 6], [.35, .28, .2, 4], [-.3, -.3, .1, 4]]) for (let i = 0; i < n; i++) psphere(v, X, ox + (H(i, 3) - .5) * .25, y0 + i * .27, oz + (H(i, 4) - .5) * .25, .42 - i * .04 + H(i, 5) * .08, 4, i % 2 ? ST : SW, .7);
+  for (const [ox, oy, oz] of [[.2, 1.55, .15], [-.35, 1.0, .25], [.45, .55, -.35]]) psphere(v, X, ox, oy, oz, .22, 3, MOSS, .45);
+  pcyl(v, X, .05, .02, 1.5, 1.95, .055, .03, 6, BARK); pcyl(v, X, .2, .02, 1.8, 2.05, .03, .02, 5, BARK);
+  for (const [ox, oy, rad] of [[.05, 1.78, .5], [.0, 2.02, .36], [.22, 2.14, .26], [.0, 2.3, .16]]) psphere(v, X, ox, oy, 0, rad, 4, LEAF, .42);
+  for (const a of [.5, 2.2]) { const fx = Math.cos(a) * .62, fz = Math.sin(a) * .62; pbox(v, X, fx - .1, WY, fz - .03, fx + .1, .95, fz + .03, T.pondWater); psphere(v, X, fx * 1.25, WY + .05, fz * 1.25, .24, 4, T.clWhite || ST, .22); }
+  }
+  const mask = (a, b) => 0;
+  for (const [idx, bed] of P.cells) { if (bed > 1.2) continue; const cx = idx % F.w, cy = Math.floor(idx / F.w), q = _ph(cx, cy + s.seed); if (q > .42) continue; const px = cx + .2 + q * 1.6, pz = cy + .2 + _ph(cy, cx) * .6; psphere(v, X0, px, WY + .012, pz, .26 + q * .2, 5, MOSS, .06); if (q < .12) psphere(v, X0, px, WY + .06, pz, .09, 4, T.clWhite || ST, .8); }
+})(furniture);
+(() => {
+  const ov = document.createElement("div"); ov.id = "pondOv"; ov.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at 50% 45%,rgba(30,120,150,.32),rgba(4,40,62,.78))";
+  const bar = document.createElement("div"); bar.id = "pondO2"; bar.style.cssText = "position:fixed;left:50%;bottom:92px;width:200px;height:10px;margin-left:-100px;border:1px solid #9fd8ee;background:rgba(0,20,30,.6);z-index:7;display:none;pointer-events:none;border-radius:5px;overflow:hidden";
+  bar.innerHTML = '<div style="height:100%;width:100%;background:#58c4ee"></div>'; document.body.append(ov, bar); POND.ov = ov; POND.bar = bar;
+})();
+gameStep = (o => function (dt) {
+  const f = F, pd = f?.lake, px = player.x, py = player.y, r = o.apply(this, arguments);
+  if (!pd || player.dead) { if (player.pondSink) player.pondSink = Math.max(0, player.pondSink - dt * 2); POND.amb = 0; window.POND_AMB = 0; POND.under = 0; if (POND.ov) { POND.ov.style.opacity = 0; POND.bar.style.display = "none"; } return r; }
+  const bed = pd.cells.get(Math.floor(player.y) * f.w + Math.floor(player.x)) || 0, inP = bed ? 1 : 0;
+  if (inP) { const k = bed > 1.5 ? .38 : bed > 1 ? .48 : .62; player.x = px + (player.x - px) * k; player.y = py + (player.y - py) * k; }
+  if (inP !== POND.was) { POND.was = inP; noise(.25, 500, .35, .7); tone(300, 0, .2, .03, "sine"); if (inP) say("Nước hồ lạnh buốt. Bấm C để lặn xuống tìm đồ."); else player.crouch = false; }
+  const crH = player.crH || 0, eyeT = player.crouch ? Math.max(-bed + .4, -1.3) : WY + .26, tgt = inP ? Math.max(0, .72 - .3 * crH - eyeT) : 0;
+  player.pondSink = (player.pondSink || 0) + (tgt - (player.pondSink || 0)) * Math.min(1, dt * 6);
+  const under = inP && (EYE + eyeOff(player)) < WY; POND.under = under ? 1 : 0;
+  POND.amb += ((under ? .65 : 0) - POND.amb) * Math.min(1, dt * 5); window.POND_AMB = POND.amb;
+  POND.ov.style.opacity = under ? 1 : 0; POND.bar.style.display = inP && (under || POND.o2 < 99) ? "block" : "none";
+  if (under) {
+    POND.o2 -= dt * 4.2; POND.bt -= dt; if (POND.bt <= 0) { POND.bt = .9 + Math.random() * .6; tone(700 + Math.random() * 500, 0, .07, .015, "sine"); }
+    if (POND.o2 <= 0) { POND.o2 = 35; player.crouch = false; player.hp--; player.shake = .8; if (player.hp <= 0) lose("Nước hồ lạnh buốt nuốt lấy bạn. Bạn chết đuối trong im lặng..."); else say("Bạn ngạt thở, chới với trồi lên mặt nước!"); }
+  } else POND.o2 = Math.min(100, POND.o2 + dt * 45);
+  POND.bar.firstChild.style.width = Math.max(0, POND.o2) + "%";
+  return r;
+})(gameStep);
+
+// ===== bản 100: BỐ TRÍ LẠI PHÒNG NHÀ SỐ 13 — dàn dựng có chủ ý (sofa quay về TV, giường kê đầu vào tường, bàn ăn có thảm...) thay vì rải ngẫu nhiên =====
+const HLOW = new Set(["r_dresser", "r_nightstand", "r_sinkP", "r_washer", "r_counter", "r_toybox", "r_piano", "r_tvset", "r_stove", "r_fridge", "r_desk", "r_bedS", "r_bed", "r_crib", "r_toilet", "r_bathtub"]);
+const HOUSE_LAY = {
+  t1: [
+    { box: [2, 2, 6, 9], items: [["e", 2.7, "r_fridge", 6], ["e", 3.85, "r_counter", 6], ["e", 4.85, "r_stove", 6], ["e", 5.85, "r_counter", 6], ["e", 6.8, "r_washer", 6], ["w", 3.5, "r_wallShelf", 2], ["w", 5.1, "r_clockW", 2], ["w", 7.6, "r_painting", 2], ["c", 3.6, 6.3, 0, "r_kitTable"]] },
+    { box: [2, 9, 13, 13], items: [["s", 3.6, "r_counter", 13], ["s", 4.7, "r_stove", 13], ["s", 5.9, "r_counter", 13], ["s", 7.0, "r_fridge", 13], ["s", 7.8, "r_washer", 13], ["n", 7.2, "r_wallShelf", 9], ["n", 8.8, "r_clockW", 9], ["n", 10.6, "r_painting", 9], ["c", 9.6, 11.0, 0, "r_rug"], ["c", 9.6, 11.0, 0, "r_dining"]] },
+    { box: [15, 2, 23, 11], items: [["n", 20.6, "r_wineRack", 2], ["n", 18.0, "r_dresser", 2], ["n", 16.6, "r_clockW", 2], ["e", 4.2, "r_dresser", 23], ["e", 3.2, "r_painting", 23], ["e", 9.2, "r_painting", 23], ["c", 19, 4.2, 0, "r_rug"], ["c", 19, 4.2, 0, "r_dining"], ["c", 19, 9.0, 0, "r_rug"], ["c", 19, 9.0, 0, "r_dining"], ["s", 17.5, "r_painting", 11]] },
+    { box: [2, 15, 8, 22], items: [["n", 3.0, "r_bookTall", 15], ["n", 4.6, "r_bookTall", 15], ["n", 6.2, "r_bookTall", 15], ["e", 17.5, "r_piano", 8], ["e", 15.9, "r_painting", 8], ["e", 20.0, "r_clockW", 8], ["c", 4.8, 18.4, 0, "r_rug"], ["c", 4.2, 18.5, 0, "r_armchairs"]] },
+    { box: [2, 22, 13, 35], items: [["n", 10.2, "r_tvset", 22], ["n", 8.7, "r_bookTall", 22], ["n", 11.8, "r_bookTall", 22], ["c", 10, 25.2, 0, "r_rug"], ["c", 10, 27.0, -Math.PI / 2, "r_sofaSet"], ["c", 7.0, 25.0, 0, "r_armchairs"], ["w", 29.6, "r_bookTall", 2], ["w", 26.0, "r_painting", 2], ["w", 30.8, "r_painting", 2], ["s", 3.5, "r_dresser", 35], ["s", 8.0, "r_piano", 35], ["e", 29.0, "r_clockW", 13], ["e", 31.6, "r_painting", 13], ["c", 4.6, 30.5, 0, "r_rug"], ["c", 4.6, 30.5, Math.PI, "r_round"]] },
+    { box: [24, 22, 34, 34], items: [["w", 23.4, "r_coatrack", 24], ["w", 25.2, "r_painting", 24], ["w", 31.0, "r_painting", 24], ["w", 32.6, "r_dresser", 24], ["e", 23.0, "r_painting", 34], ["e", 29.0, "r_piano", 34], ["e", 32.0, "r_deer", 34], ["n", 25.6, "r_painting", 22], ["n", 32.4, "r_painting", 22], ["c", 28.5, 30.6, 0, "r_rug"], ["c", 28.5, 30.6, 0, "r_round"], ["c", 26.0, 30.6, 0, "r_armchairs"], ["c", 31.0, 30.6, Math.PI, "r_armchairs"]] },
+  ],
+  t2: [
+    { box: [2, 2, 15, 10], items: [["e", 2.6, "r_bookTall", 15], ["e", 6.2, "r_bookTall", 15], ["e", 7.8, "r_bookTall", 15], ["w", 3.0, "r_bookTall", 2], ["w", 6.8, "r_bookTall", 2], ["s", 3.2, "r_bookTall", 10], ["s", 4.8, "r_bookTall", 10], ["s", 6.4, "r_bookTall", 10], ["s", 11.0, "r_bookTall", 10], ["s", 12.6, "r_bookTall", 10], ["n", 4.0, "r_desk", 2], ["n", 11.0, "r_painting", 2], ["c", 8.5, 5.6, 0, "r_rug"], ["c", 8.5, 5.2, Math.PI / 2, "r_globeDesk"], ["c", 5.6, 6.0, 0, "r_armchairs"], ["c", 11.4, 6.0, Math.PI, "r_armchairs"]] },
+    { box: [34, 2, 41, 8], items: [["n", 36.6, "r_bathtub", 2], ["e", 5.6, "r_toilet", 41], ["w", 3.6, "r_sinkP", 34], ["w", 5.0, "r_sinkP", 34], ["w", 3.6, "r_mirrorW", 34], ["w", 5.0, "r_mirrorW", 34], ["w", 6.5, "r_washer", 34], ["n", 39.0, "r_wallShelf", 2]] },
+    { box: [2, 24, 12, 34], items: [["n", 6.0, "r_bedS", 24], ["n", 8.6, "r_crib", 24], ["n", 10.3, "r_toybox", 24], ["n", 4.4, "r_nightstand", 24], ["e", 31.0, "r_wardrobe", 12], ["w", 26.5, "r_painting", 3], ["e", 26.0, "r_wallShelf", 12], ["s", 7.0, "r_dresser", 34], ["c", 6.2, 29.0, 0, "r_rug"], ["c", 5.6, 29.0, 0.4, "r_toys"], ["c", 7.0, 29.6, 2.0, "r_toys"], ["c", 8.8, 29.2, 0, "r_kitTable"]] },
+    { box: [32, 24, 46, 35], items: [["n", 39.0, "r_bed", 24], ["n", 37.4, "r_nightstand", 24], ["n", 40.6, "r_nightstand", 24], ["n", 34.0, "r_mirrorW", 24], ["n", 44.0, "r_painting", 24], ["w", 28.2, "r_wardrobe", 32], ["w", 29.8, "r_wardrobe", 32], ["s", 36.0, "r_dresser", 35], ["s", 40.5, "r_tvset", 35], ["c", 39.0, 28.6, 0, "r_rug"], ["c", 35.0, 31.6, 0.4, "r_armchairs"]] },
+    { box: [14, 26, 25, 34], items: [["n", 16.2, "r_toybox", 26], ["n", 18.2, "r_toybox", 26], ["n", 21.4, "r_tvset", 26], ["w", 28.2, "r_bookTall", 14], ["w", 29.8, "r_bookTall", 14], ["e", 28.2, "r_piano", 25], ["c", 19.4, 29.6, 0, "r_rug"], ["c", 19.4, 29.6, 0, "r_kitTable"], ["c", 17.6, 30.6, 0.6, "r_toys"], ["c", 21.4, 31.0, 2.2, "r_toys"]] },
+  ],
+};
+function curateHouse(f) {
+  const L = HOUSE_LAY[f.id]; if (!L) return;
+  const W = f.w, H = f.h, ch = (x, y) => f.grid[Math.floor(y)]?.[Math.floor(x)];
+  const keyS = f.sprites.filter(s => !s.taken && !s.deco && (s.act || s.kind || s.tk || s.k === "task"));
+  const starts = [[f.arriveX ?? -99, f.arriveY ?? -99]]; try { for (const p of (typeof players === "function" ? players() : [])) starts.push([p.x, p.y]); } catch (e) {}
+  const comps = () => { const blk = new Uint8Array(W * H); for (const s of f.sprites) if (s.solid && !s.taken && s.k !== "d_teddy") { const r = Math.max(0, s.solid - .1), x0 = Math.floor(s.x - r), x1 = Math.floor(s.x + r), y0 = Math.floor(s.y - r), y1 = Math.floor(s.y + r); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x >= 0 && y >= 0 && x < W && y < H && Math.hypot(s.x - (x + .5), s.y - (y + .5)) < s.solid + .3) blk[y * W + x] = 1; }
+    const seen = new Uint8Array(W * H); let n = 0; for (let i = 0; i < W * H; i++) { if (seen[i] || blk[i] || f.grid[(i / W) | 0][i % W] !== ".") continue; n++; const st = [i]; seen[i] = 1; while (st.length) { const c = st.pop(), x = c % W, y = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * W + nx; if (nx >= 0 && ny >= 0 && nx < W && ny < H && !seen[j] && !blk[j] && f.grid[ny][nx] === ".") { seen[j] = 1; st.push(j); } } } } return n; };
+  const roofH = (x, y) => f.room[Math.floor(y) * W + Math.floor(x)]?.h ?? WH;
+  for (const R of L) {
+    const [bx0, by0, bx1, by1] = R.box, inBox = (x, y, m = 0) => x >= bx0 - m && x <= bx1 + m && y >= by0 - m && y <= by1 + m;
+    const saved = f.sprites.slice();
+    f.sprites = f.sprites.filter(s => !((s.k === "r_col" ? s.deco : (s.k || "").startsWith("r_")) && !s.act && !s.kind && !s.tk && inBox(s.x, s.y, .35) && !/r_torch/.test(s.k)));
+    const base = comps(), start = f.sprites.length;
+    const fit = (k, x, y, rot, wall, low) => {
+      const md = RMETA[k] || [.6, .6], w = md[0] * M, d = md[1] * M, fx = Math.cos(rot), fy = Math.sin(rot), sx = -fy, sy = fx, flat = RFLAT.has(k), mount = RMOUNT.has(k);
+      const cx = x + (wall ? fx * d / 2 : 0), cy = y + (wall ? fy * d / 2 : 0);
+      if (!inBox(cx, cy, .1)) return false;
+      if (!mount) { for (const a of [-.46, 0, .46]) for (const b of [-.46, 0, .46]) { const px = cx + sx * w * a + fx * d * b + (wall ? fx * .04 : 0), py = cy + sy * w * a + fy * d * b + (wall ? fy * .04 : 0); if (ch(px, py) !== ".") return false; } }
+      if (wall) { const bc = ch(x - fx * .3 + sx * 0, y - fy * .3); const okc = mount ? bc === "#" : (bc === "#" || (low && (bc === "w" || bc === "K" || bc === "B"))); if (!okc) return false; for (const a of [-.45, .45]) { const c2 = ch(x - fx * .3 + sx * w * a, y - fy * .3 + sy * w * a); if (mount ? c2 !== "#" : !(c2 === "#" || (low && (c2 === "w" || c2 === "K" || c2 === "B")))) return false; } }
+      if (!mount && !flat) {
+        const rr = Math.max(w, d) / 2 + .45;
+        for (let yy = Math.floor(cy - rr); yy <= Math.floor(cy + rr); yy++) for (let xx = Math.floor(cx - rr); xx <= Math.floor(cx + rr); xx++) { const c = f.grid[yy]?.[xx]; if (c && c !== "#" && c !== "." && c !== "w" && c !== "K" && c !== "B") { const qx = Math.max(xx, Math.min(cx, xx + 1)), qy = Math.max(yy, Math.min(cy, yy + 1)); if (Math.hypot(cx - qx, cy - qy) < rr) return false; } }
+        if (keyS.some(s => Math.hypot(s.x - cx, s.y - cy) < rr + .1) || starts.some(p => Math.hypot(p[0] - cx, p[1] - cy) < 1.6)) return false;
+        if (f.path && f.path.has(Math.floor(cy) * W + Math.floor(cx))) return false;
+        for (const s of f.sprites) if (s.solid && !s.taken && s.k !== "d_teddy" && Math.hypot(s.x - cx, s.y - cy) < s.solid + Math.max(w, d) / 2 * .8) return false;
+      } else if (mount) { if (f.sprites.some(s => s.deco && RMOUNT.has(s.k) && Math.hypot(s.x - x, s.y - y) < .55)) return false; }
+      return true;
+    };
+    const place = (k, x, y, rot, wall) => {
+      if (!fit(k, x, y, rot, wall, HLOW.has(k))) return;
+      const s = RP(f, x, y, k, rot, { deco: 1, wall: wall ? 1 : 0, rh: roofH(x, y), noCol: RFLAT.has(k) || RMOUNT.has(k) });
+      if (RFLAT.has(k) || RMOUNT.has(k)) s.deco = 1;
+    };
+    const SIDE = { n: [Math.PI / 2, 1], s: [-Math.PI / 2, 1], w: [0, 0], e: [Math.PI, 0] };
+    for (const it of R.items) {
+      if (it[0] === "c") { const [, x, y, rot, k] = it; place(k, x, y, rot, 0); continue; }
+      const [sd, along, k, plane] = it, [rot, horiz] = SIDE[sd]; place(k, horiz ? along : plane, horiz ? plane : along, rot, 1);
+    }
+    if (comps() > base) { f.sprites.length = start; f.sprites = saved; }   // bố trí làm đứt lối đi → trả lại cách rải cũ cho phòng này
+  }
+}
+furnishRooms = (o => function (f) { const r = o.apply(this, arguments); if (MAPID === "house") { try { curateHouse(f); } catch (e) { console.warn("curateHouse", e); } } return r; })(furnishRooms);
+
+// ===== bản 100: NHIỆM VỤ CẦU CƠ — gom 3 vật phẩm, bày lên bàn cầu cơ, sang "không gian riêng" chỉ có bạn và ma, chọn 1 trong 3 câu để nói chuyện =====
+furniture = (o => function (v, s) {
+  if (!s.k || !s.k.startsWith("sx_")) return o(v, s);
+  const fc = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, fc.c, fc.s);
+  if (s.k === "sx_c") { pcyl(v, X, 0, 0, 0, .16, .035, .03, 8, T.paper || T.darkwood, 1); pbox(v, X, -.004, .16, -.004, .004, .2, .004, T.darkwood); }
+  else if (s.k === "sx_b") { pbox(v, X, -.2, 0, -.14, .2, .02, .14, T.darkwood); pbox(v, X, -.17, .02, -.11, .17, .024, .11, T.paper || T.darkwood); }
+  else if (s.k === "sx_k") { pcyl(v, X, 0, 0, 0, .012, .05, .05, 10, T.metal || T.darkwood, 1); }
+  else if (s.k === "sx_t") {
+    pcyl(v, X, 0, 0, .52, .56, .5, .5, 14, T.darkwood, 1); pcyl(v, X, 0, 0, 0, .52, .06, .1, 8, T.darkwood, 1);
+    pcyl(v, X, 0, 0, .56, .565, .34, .34, 14, T.paper || T.darkwood, 1);
+    for (const a of [0, 2.1, 4.2]) { pcyl(v, X, Math.cos(a) * .38, Math.sin(a) * .38, .56, .7, .03, .028, 8, T.paper || T.darkwood, 1); }
+  }
+})(furniture);
+const SX = { on: false, done: false, keys: ["sx_candle", "sx_board", "sx_coin"] };
+setupTasks = (o => function () {
+  const r = o.apply(this, arguments); SX.done = false;
+  if (MAPID !== "house" && !SXMAP[MAPID]) return r;
+  try {
+    const fl = (TASK_FLOORS2[MAPID] || []).filter(id => FLOORS[id]), ids = fl.length ? [fl[0], fl[1 % fl.length], fl[2 % fl.length]] : [F.id, F.id, F.id], nm = SXMAP[MAPID]?.items || ["Nến đen", "Bảng chữ cầu cơ", "Đồng xu cũ"], defs = [["sx_c", "sx_candle", nm[0]], ["sx_b", "sx_board", nm[1]], ["sx_k", "sx_coin", nm[2]]];
+    const spot = (f) => wSpot(f, 6, 999, P1.x, P1.y) || wSpot(f, 2, 999, P1.x, P1.y);
+    defs.forEach((d, i) => { const f = FLOORS[ids[i]] || FLOORS.t1, p = spot(f); if (!p) return; f.sprites.push({ x: p.x, y: p.y, k: d[0], rot: Math.random() * 6.28, act: d[0], reach: 1.6, wide: .3, sxKey: d[1], sxName: d[2] }); f.lights.push({ x: p.x, y: p.y, h: .25, i: .18, r: 1, g: .75, b: .4, f: .9, w: 1 }); });
+    const f = FLOORS[ids[0]] || F, p = wSpot(f, 4, 999, P1.x, P1.y) || spot(f); if (p) f.sprites.push({ x: p.x, y: p.y, k: "sx_t", act: "sx_t", reach: 1.9, wide: .5, solid: .5, rot: 0 });
+    TASKS.push({ id: "sx", kind: "sx", name: "Cầu cơ gọi hồn (3 vật phẩm)", need: 3, got: 0 });
+  } catch (e) { console.warn("sx setup", e); }
+  return r;
+})(setupTasks);
+function sxPick(s) {
+  s.taken = true; buildFloorMesh(F); addItem(s.sxKey, s.sxName); const q = TASKS.find(q => q.id === "sx"); if (q) q.got = Math.min(3, q.got + 1); renderTasks(); noise(.2, 700, .25, .4);
+  say(`Bạn nhặt được ${s.sxName.toLowerCase()}. ${q && q.got >= 3 ? "Đủ cả rồi — mang tới chiếc bàn tròn để cầu cơ." : "Còn thiếu vài thứ để cầu cơ."}`);
+}
+Object.assign(SPRITE_ACTS, { sx_c: sxPick, sx_b: sxPick, sx_k: sxPick, sx_t(s) {
+  if (SX.done) return say("Cây nến đã tắt. Không còn ai trả lời nữa.");
+  if (!SX.keys.every(k => has(k))) return say("Chiếc bàn tròn trống trơn. Cầu cơ cần nến đen, bảng chữ và một đồng xu cũ.");
+  sxStart();
+} });
+Object.assign(SPRITE_NAMES, { sx_c: "Nhặt nến đen", sx_b: "Nhặt bảng chữ cầu cơ", sx_k: "Nhặt đồng xu cũ", sx_t: "Bàn cầu cơ" });
+
+// --- cây hội thoại: mỗi lần chơi chọn ngẫu nhiên 1 trong 2 "phiên bản sự thật", mỗi lựa chọn dẫn tới hướng khác nhau ---
+const SXV = () => {
+  const A = Math.random() < .5, tr = (a, b) => A ? a : b;
+  return {
+    q1: "…Ai gọi ta? Đã lâu rồi không ai dám đặt đồng xu lên bảng này. Hỏi đi — nhưng mỗi câu hỏi, ta chỉ trả lời một nửa sự thật.",
+    o1: [
+      { t: "“Tại sao cô nhốt chúng tôi trong căn nhà này?”", g: "d", r: tr("Nhốt ư? Không. Chính căn nhà giữ các người. Ta chỉ… là cái bóng nó để lại.", "Vì các người mang theo thứ không thuộc về mình. Con búp bê ấy đã có chủ."), q: "q_a" },
+      { t: "“Cô là ai? Chuyện gì đã xảy ra với cô?”", g: "k", r: tr("Tên ta là Linh. Mười một tuổi. Ta nằm dưới sàn bếp từ đêm đồng hồ ngừng ở 12 giờ.", "Linh không phải tên ta. Ta là người đến sau, mặc áo Linh để chị ấy ngủ yên."), q: "q_b" },
+      { t: "“Làm sao để chúng tôi thoát ra?”", g: "f", r: tr("Cửa mở khi có người ở lại. Một người — luôn là một người.", "Đừng tin chiếc đồng hồ. Nó đếm ngược cho các người, không phải cho ta."), q: "q_c" }]
+  };
+};
+const SXQ = {
+  q_a: { s: "Ngươi vẫn muốn hỏi nữa? Vậy hãy chọn xem ngươi tin điều gì.", o: [
+    { t: "“Tôi không tin cô. Cô đang nói dối.”", g: "f", r: "Dối? Ha… Ngươi chưa đủ sống ở đây để biết dối là gì. Mỗi bức ảnh trong nhà này đều đã bị ai đó gỡ mắt đi." },
+    { t: "“Tôi tin cô. Cô cần gì để được yên?”", g: "k", r: "Cần ai đó nói tên ta… đúng tên. Hãy tìm quyển nhật ký ở tầng trên — trang cuối bị xé, nhưng nét chữ còn lằn lại." },
+    { t: "“Vậy ai đã gỡ mắt những bức ảnh?”", g: "d", r: "Câu hỏi hay. Người mà ngươi gọi là ‘bố’ trong ảnh gia đình… không phải người đàn ông ngươi đã gặp ở tầng hầm." }] },
+  q_b: { s: "Còn gì nữa? Ta cảm thấy ngươi muốn hỏi về đêm ấy.", o: [
+    { t: "“Đêm ấy, ai đã làm chuyện đó với cô?”", g: "d", r: "Không ai ‘làm’ cả. Ta đã đổi chỗ với một đứa trẻ khác. Ngươi nghĩ ta là nạn nhân — ta chưa bao giờ nói thế." },
+    { t: "“Tôi xin lỗi vì những gì cô phải chịu.”", g: "k", r: "…Lời xin lỗi. Ta đã quên cảm giác này. Đừng cười — đôi khi ta tưởng mình là người." },
+    { t: "“Cô còn muốn hại ai nữa không?”", g: "f", r: "Hại? Ta chỉ gõ cửa. Họ mở ra rồi tự la hét. Ngươi cũng sẽ như thế nếu thấy sau cánh cửa là gì." }] },
+  q_c: { s: "Ra khỏi đây ư… Ngươi đang nghĩ cho bản thân, hay cho người đồng hành?", o: [
+    { t: "“Cho cả hai. Tôi sẽ không bỏ ai lại.”", g: "k", r: "Câu trả lời của kẻ ngu ngốc… hay của kẻ duy nhất đáng sống. Ta chưa quyết định." },
+    { t: "“Cho tôi. Tôi chỉ muốn ra.”", g: "f", r: "Thành thật đấy. Ngôi nhà thích những kẻ thành thật — nó ăn họ trước." },
+    { t: "“Cô muốn tôi ở lại thế chỗ cô, đúng không?”", g: "d", r: "Ngươi thông minh hơn ngươi trông. Nhưng ta không muốn người thế chỗ — ta muốn người nhìn thấy." }] }
+};
+const SXEND = {
+  k: { s: "Linh… (giọng nhỏ dần) Ngươi là người đầu tiên nghe hết. Ta để nến tắt và mở cho ngươi một khe cửa — đừng quay lại.", fx: "Linh tha cho bạn: lũ ma ngủ thiếp đi 30 giây.", run() { for (const g of ghosts) { g.ko = Math.max(g.ko || 0, t + 30); g.koHow = "dart"; } } },
+  d: { s: "Ngươi hỏi nhiều, tin ít. Vậy hãy mang theo nghi ngờ này — nó sẽ cứu ngươi hay giết ngươi, ta không biết.", fx: "Bạn nhận một manh mối: trang nhật ký cuối bị xé có hằn tên ‘Bông’.", run() { showNote?.("<i>Ở trang cuối nhật ký, vết bút lằn lại một tên: “BÔNG”. Con búp bê không phải đồ chơi. Nó là người.</i>"); } },
+  f: { s: "Ngươi dọa ta? Ta đã chết một lần rồi. Ngươi mới là kẻ chưa thử.", fx: "Linh nổi giận: lũ ma hung hăng hơn một chút.", run() { for (const g of ghosts) g.mul *= 1.1; flicker(1.5); } }
+};
+let sxEl = null;
+function sxStart() {
+  if (SX.on) return; SX.on = true; S.paused = true; try { document.exitPointerLock?.(); } catch (e) {}
+  const M = SXMAP[MAPID], tree = M ? SXB(M) : SXV(), QQ = M ? M.Q : SXQ, ov = document.createElement("div"); sxEl = ov;
+  ov.style.cssText = "position:fixed;inset:0;z-index:90;background:#000;color:#d9cdb8;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3vh 4vw;opacity:0;transition:opacity 1.4s";
+  const cv = document.createElement("canvas"); cv.width = 560; cv.height = 420; cv.style.cssText = "max-height:50vh;max-width:90vw;width:640px;aspect-ratio:4/3;image-rendering:auto";
+  const txt = document.createElement("div"); txt.style.cssText = "max-width:760px;min-height:84px;font-size:clamp(15px,2.2vh,21px);line-height:1.5;text-align:center;text-shadow:0 0 8px #000";
+  const opts = document.createElement("div"); opts.style.cssText = "display:flex;flex-direction:column;gap:8px;max-width:760px;width:100%";
+  ov.append(cv, txt, opts); document.body.appendChild(ov); requestAnimationFrame(() => ov.style.opacity = 1);
+  const cx = cv.getContext("2d"), nun = T.nunFace && T.nunFace.c; let ft = 0, raf = 0, speak = 0, shake = 0;
+  const draw = () => {
+    ft += .05; cx.fillStyle = "#050303"; cx.fillRect(0, 0, 560, 420);
+    const fl = .8 + Math.sin(ft * 7) * .1 + Math.sin(ft * 13.3) * .06, g = cx.createRadialGradient(280, 300, 10, 280, 280, 300); g.addColorStop(0, `rgba(255,170,80,${.35 * fl})`); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(0, 0, 560, 420);
+    if (M) sxFig(cx, ft, shake, speak, MAPID); else { const sw = Math.sin(ft * .8) * 5, sh = shake > 0 ? (Math.random() - .5) * shake : 0, bob = Math.sin(ft * .8) * 4, al = .6 + .35 * Math.min(1, speak) + Math.sin(ft * 2.2) * .05, X = 280 + sw * .5 + sh;
+      cx.save(); cx.globalAlpha = al;
+      const rg = cx.createLinearGradient(0, 120, 0, 345); rg.addColorStop(0, "#1a1719"); rg.addColorStop(.8, "#2a2527"); rg.addColorStop(1, "rgba(10,8,9,0)");
+      cx.fillStyle = rg; cx.beginPath(); cx.moveTo(X - 52, 150 + bob); cx.quadraticCurveTo(X - 110, 215, X - 150, 345); cx.lineTo(X + 150, 345); cx.quadraticCurveTo(X + 110, 215, X + 52, 150 + bob); cx.closePath(); cx.fill();
+      cx.fillStyle = "#151214"; cx.beginPath(); cx.moveTo(X - 62, 60 + bob); cx.quadraticCurveTo(X - 92, 160, X - 118, 250); cx.lineTo(X + 118, 250); cx.quadraticCurveTo(X + 92, 160, X + 62, 60 + bob); cx.quadraticCurveTo(X, 14 + bob, X - 62, 60 + bob); cx.fill();
+      cx.fillStyle = "#e3dfd6"; cx.beginPath(); cx.moveTo(X - 58, 150 + bob); cx.quadraticCurveTo(X, 188 + bob, X + 58, 150 + bob); cx.lineTo(X + 44, 176 + bob); cx.quadraticCurveTo(X, 206 + bob, X - 44, 176 + bob); cx.fill();
+      cx.fillStyle = "#c9c5ba"; cx.fillRect(X - 3, 190 + bob, 6, 46); cx.fillRect(X - 14, 202 + bob, 28, 5);
+      if (nun) { cx.save(); cx.beginPath(); cx.ellipse(X, 100 + bob, 54, 70, 0, 0, 7); cx.clip(); cx.drawImage(nun, 0, 0, nun.width, nun.height, X - 80, 12 + bob, 160, 160); cx.restore(); }
+      for (const d of [-1, 1]) { const hx = X + d * 62 + Math.sin(ft * 1.3 + d) * 4, hy = 328 + Math.sin(ft * 1.9 + d) * 2;
+        cx.fillStyle = "#0d0b0c"; cx.beginPath(); cx.moveTo(X + d * 56, 170 + bob); cx.quadraticCurveTo(X + d * 140, 250, hx + d * 6, hy - 6); cx.lineTo(hx - d * 12, hy - 10); cx.quadraticCurveTo(X + d * 96, 240, X + d * 46, 190 + bob); cx.fill();
+        cx.fillStyle = "#d8d4c9"; cx.beginPath(); cx.ellipse(hx, hy + 6, 15, 7, d * .3, 0, 7); cx.fill(); for (let k = 0; k < 4; k++) { cx.fillRect(hx - 12 + k * 6 - d * 2, hy + 8, 2.5, 14 + k % 2 * 3); } }
+      cx.restore(); }
+    cx.fillStyle = "#1b120c"; cx.beginPath(); cx.ellipse(280, 350, 250, 62, 0, 0, 7); cx.fill(); cx.fillStyle = "#2a1c12"; cx.beginPath(); cx.ellipse(280, 340, 250, 56, 0, 0, 7); cx.fill();
+    cx.fillStyle = "#cbbd9d"; cx.fillRect(190, 318, 180, 40); cx.fillStyle = "#2a1f14"; cx.font = "13px Georgia"; cx.textAlign = "center"; cx.fillText("A B C D E F G H I J K L M", 280, 334); cx.fillText("N O P Q R S T U V W X Y Z", 280, 350);
+    const ang = ft * .7 + speak * 2; cx.fillStyle = "#b09a5a"; cx.beginPath(); cx.arc(280 + Math.cos(ang) * 60, 336 + Math.sin(ang * 1.3) * 10, 8, 0, 7); cx.fill();
+    for (const [x, y] of [[90, 330], [470, 330], [280, 392]]) { cx.fillStyle = "#222"; cx.fillRect(x - 5, y - 6, 10, 30); const f2 = 6 + Math.sin(ft * 9 + x) * 1.5; cx.fillStyle = "#ffb050"; cx.beginPath(); cx.ellipse(x, y - 12, 3, f2, 0, 0, 7); cx.fill(); }
+    speak *= .97; shake *= .9; raf = requestAnimationFrame(draw);
+  }; draw();
+  let ty = 0; const type = (s, cb) => { clearInterval(ty); let i = 0; txt.textContent = ""; speak = 1; ty = setInterval(() => { txt.textContent = s.slice(0, ++i); if (i >= s.length) { clearInterval(ty); cb && cb(); } }, SX.fast ? 2 : 28); };
+  const keysH = e => { if (/^[1-3]$/.test(e.key) && opts.children[+e.key - 1]) { e.preventDefault(); e.stopPropagation(); opts.children[+e.key - 1].click(); } };
+  addEventListener("keydown", keysH, true);
+  const tally = { k: 0, d: 0, f: 0 };
+  const ask = (opt, nextFn) => { opts.innerHTML = ""; opt.forEach((o, i) => { const b = document.createElement("button"); b.textContent = `${i + 1}. ${o.t}`; b.style.cssText = "background:#120d0a;color:#d9cdb8;border:1px solid #5a4630;padding:10px 14px;font:inherit;cursor:pointer;text-align:left;border-radius:3px"; b.onmouseenter = () => b.style.background = "#241810"; b.onmouseleave = () => b.style.background = "#120d0a"; b.onclick = () => { opts.innerHTML = ""; tally[o.g]++; shake = 8; noise(.2, 120, .5, .6); nextFn(o); }; opts.appendChild(b); }); };
+  const finish = () => {
+    const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0], E = M ? SXMAPEND(M, top) : SXEND[top];
+    type(E.s, () => setTimeout(() => {
+      txt.textContent = E.fx; ov.style.transition = "opacity 1.6s"; setTimeout(() => {
+        ov.style.opacity = 0; setTimeout(() => {
+          cancelAnimationFrame(raf); removeEventListener("keydown", keysH, true); ov.remove(); sxEl = null; SX.on = false; SX.done = true; S.paused = false;
+          SX.keys.forEach(removeItem); const q = TASKS.find(q => q.id === "sx"); if (q) q.got = q.need; renderTasks(); progress(); flicker(1.2); try { E.run(); } catch (e) {}
+          say("Bạn tỉnh lại bên chiếc bàn tròn. Nến đã tắt, đồng xu biến mất. Cảm giác vừa nói chuyện với ai đó… vẫn còn lạnh trên gáy."); S.sxEnd = top;
+        }, 1700);
+      }, 2600);
+    }, 1200));
+  };
+  type(tree.q1, () => ask(tree.o1, o1 => type(o1.r, () => setTimeout(() => { const q2 = QQ[o1.q]; type(q2.s, () => ask(q2.o, o2 => type(o2.r, () => setTimeout(finish, 1800)))); }, 1400))));
+}
+window.sxStart = sxStart;
+
+// ===== bản 100b: CẦU CƠ Ở MỌI BẢN ĐỒ — mỗi bản đồ một bi kịch riêng, một con ma riêng (hình hài + câu chuyện không lặp lại) =====
+const SXMAP = {
+  forest: {
+    items: ["Nến mỡ rừng", "Mảnh vỏ cây khắc chữ", "Đồng xu rỉ sét"], who: "Thuận",
+    q1: "Lại có người lạc vào rừng này… Ta đã đợi tiếng ai đó gọi tên con ta. Hỏi đi.",
+    o: [
+      { t: "“Cô là ai, sao lại ở trong rừng?”", g: "k", r: ["Ta là Thuận, người làng bên kia suối. Mùa đói năm ấy họ bảo ta ra rừng hái nấm… rồi không ai ra đón.", "Ta không ở trong rừng — rừng ở trong ta. Ta đứng lâu đến nỗi rễ cây mọc xuyên qua bàn chân."], q: "f_a" },
+      { t: "“Có phải cô làm những người lạc đường biến mất?”", g: "f", r: ["Ta chỉ dẫn họ đi vòng. Ai đi thẳng thì rừng nuốt, ta không ngăn được.", "Họ đi theo tiếng ru của ta. Họ tưởng đó là mẹ họ. Ta xin lỗi, ta cô đơn quá."], q: "f_b" },
+      { t: "“Cô đang tìm thứ gì sao?”", g: "d", r: ["Một chiếc tã vải gai. Ta để nó dưới gốc đa, rồi quên mất gốc nào.", "Con ta. Họ bảo đã cho người khác nuôi. Nhưng ta nghe tiếng nó khóc dưới đất."], q: "f_c" }],
+    Q: {
+      f_a: { s: "Ta kể vì ngươi có đôi mắt biết nhìn. Ngươi nghĩ ai đáng trách?", o: [
+        { t: "“Dân làng — họ đã bỏ cô lại.”", g: "f", r: "Họ cũng đói. Đói khiến người ta hiền như cừu rồi hung như sói. Nhưng trưởng làng nhận gạo để đổi lấy ta." },
+        { t: "“Không ai đáng trách, đó là mùa đói.”", g: "k", r: "…Lần đầu có người nói vậy. Nó nhẹ như một hơi thở. Cảm ơn." },
+        { t: "“Cô chắc họ bỏ cô, hay cô tự bỏ đi?”", g: "d", r: "Ngươi tàn nhẫn. Có lẽ ta chạy vì không chịu nhìn con mình thôi khóc." }] },
+      f_b: { s: "Ngươi sợ ta không?", o: [
+        { t: "“Có, nhưng tôi vẫn đứng đây.”", g: "k", r: "Đủ can đảm. Ta không ru ngươi nữa." },
+        { t: "“Đừng ru nữa. Hãy thả họ ra.”", g: "f", r: "Thả? Ta không giữ ai. Là rừng giữ. Nhưng được… ta sẽ xin nó." },
+        { t: "“Cô ru ai thật sự?”", g: "d", r: "…Ta ru chính mình. Con ta chưa từng sống đủ lâu để nghe lời ru." }] },
+      f_c: { s: "Nếu tìm thấy nó, ngươi sẽ làm gì?", o: [
+        { t: "“Tôi sẽ chôn nó cạnh cô.”", g: "k", r: "Cạnh ta… ừ. Đó là điều duy nhất ta cần." },
+        { t: "“Tôi sẽ mang nó ra khỏi rừng.”", g: "d", r: "Ra khỏi rừng? Ngươi không hiểu — rừng là nhà của nó." },
+        { t: "“Tôi không tìm đâu. Tôi lo cho mình.”", g: "f", r: "Thành thật đến lạnh. Vậy đừng đi lạc nữa." }] }
+    },
+    E: { k: "Thuận mỉm cười lần đầu sau bao năm. Gió dịu lại, những cái bóng cây thôi nhìn chằm chằm.", d: "Cô chỉ tay về phía gốc đa xa xa: “Dưới đó có tã vải. Đừng mở… hay cứ mở, tùy ngươi.”", f: "Tiếng ru biến thành tiếng khóc the thé. Cả khu rừng đổi hướng về phía ngươi." },
+    hint: "Dưới gốc đa già có mảnh tã gai thêu chữ ‘T’. Ai đó đã chôn nó, không phải chôn người."
+  },
+  castle: {
+    items: ["Nến sáp cung đình", "Tấm da dê chép chữ", "Đồng vàng cổ"], who: "Elara",
+    q1: "Ta nghe tiếng đồng xu rơi trên đá… Ai gõ lên bức tường của ta?",
+    o: [
+      { t: "“Cô là ai?”", g: "k", r: ["Elara, con gái út của vua. Họ bảo ta chơi trốn tìm trong bức tường mới xây. Ta đợi mãi không ai đến tìm.", "Một cái tên khắc trên đá nền mà không ai đọc. Ta là ‘viên đá đầu tiên’ của lâu đài này."], q: "c_a" },
+      { t: "“Ai đã nhốt cô trong tường?”", g: "d", r: ["Cha ta. Ông khóc khi đặt viên gạch cuối. Ta thấy nước mắt ông rơi qua kẽ hở.", "Pháp sư cung đình. Cha ta không hề biết — ông tin ta đã đi du học xa."], q: "c_b" },
+      { t: "“Làm sao phá lời nguyền của lâu đài?”", g: "f", r: ["Lời nguyền không phải của ta. Nó là của lời hứa: ngai vàng đổi lấy máu.", "Lâu đài chỉ đứng vững khi bức tường còn kín. Ngươi định phá nó sao?"], q: "c_c" }],
+    Q: {
+      c_a: { s: "Ngươi có biết ở đây một ngày dài thế nào không?", o: [
+        { t: "“Tôi sẽ mở bức tường cho cô.”", g: "k", r: "Đừng… nếu mở, lâu đài sụp. Nhưng cảm ơn vì ngươi đã nghĩ tới." },
+        { t: "“Cô có hận cha mình không?”", g: "d", r: "Hận… ta không còn đủ lửa. Chỉ còn lạnh." },
+        { t: "“Cô nên đi đi, đừng ám nữa.”", g: "f", r: "Đi đâu? Ta còn bị đóng vào đá. Ngươi nói như kẻ tự do." }] },
+      c_b: { s: "Ngươi tin lời ta chứ?", o: [
+        { t: "“Tôi tin. Cô không có lý do nói dối.”", g: "k", r: "Một kẻ phàm tin ta. Bức tường ấm lên một chút." },
+        { t: "“Tôi cần bằng chứng.”", g: "d", r: "Chiếc vòng bạc kẹt ở khe tường phía nam. Ngươi sẽ thấy." },
+        { t: "“Dù ai làm, cô cũng đã hại nhiều người.”", g: "f", r: "Chúng chạm vào nơi ta ngủ. Ngươi không công bằng." }] },
+      c_c: { s: "Ngươi muốn phá hay muốn giữ?", o: [
+        { t: "“Giữ. Cô cứ ngủ yên.”", g: "k", r: "Ngủ… đã từ lâu ta quên cách ngủ." },
+        { t: "“Phá. Công chúa phải được tự do.”", g: "d", r: "Tự do và sụp đổ — chúng cùng một cánh cửa." },
+        { t: "“Tôi chỉ cần lối ra.”", g: "f", r: "Lối ra duy nhất của ngươi là đi qua ta." }] }
+    },
+    E: { k: "Elara thở dài. Bức tường tỏa hơi ấm, tiếng thì thầm trong lâu đài lặng đi.", d: "Một chiếc vòng bạc lấp lánh trong khe đá. Cô nhìn nó rất lâu rồi biến mất.", f: "Vữa trên tường rỉ ra thứ nước đỏ sẫm. Lâu đài đang tỉnh dậy." },
+    hint: "Một chiếc vòng bạc khắc chữ ‘E’ kẹt trong khe tường phía nam, đúng chỗ vữa mới hơn những chỗ khác."
+  },
+  cemetery: {
+    items: ["Nến thờ", "Tấm gỗ bia khắc chữ", "Đồng xu cúng"], who: "Ông Tư",
+    q1: "Cuốc… xẻng… Ai lại đến giờ này? Ta chỉ đào mộ, ta không giết ai.",
+    o: [
+      { t: "“Ông là ai?”", g: "k", r: ["Tư. Người đào mộ ba mươi năm. Ta biết từng thân nằm ở đâu, kể cả những thân chưa chết.", "Kẻ giữ cổng. Ta không rời được vì còn nợ một người chưa được viết tên lên bia."], q: "g_a" },
+      { t: "“Ông đã làm gì sai?”", g: "d", r: ["Ta chôn người đàn bà còn thở. Bác sĩ ký giấy tử, ta nghe lời. Tiếng gõ nắp quan… ta tưởng là rễ cây.", "Chẳng sai gì cả — đó mới là điều đáng sợ. Ta làm đúng quy trình, bà ấy vẫn chết thật chậm."], q: "g_b" },
+      { t: "“Những ngôi mộ ở đây có an toàn không?”", g: "f", r: ["Mộ nào cũng an toàn nếu ngươi đừng đào lên. Nhưng có một nắp quan đã bị cào từ bên trong.", "Mộ không an toàn cho người sống: nó là cái bẫy của kẻ chết cần bầu bạn."], q: "g_c" }],
+    Q: {
+      g_a: { s: "Ngươi định làm gì với kẻ đã chôn người sống?", o: [
+        { t: "“Tha thứ cho ông.”", g: "k", r: "…Ta không xứng, nhưng ta nhận. Chiếc xẻng trong tay ta rơi xuống rồi." },
+        { t: "“Ông phải đền tội.”", g: "f", r: "Ba mươi năm đào đất, đó chưa phải đền sao?" },
+        { t: "“Ai đã ký giấy tử?”", g: "d", r: "Bác sĩ Lê. Ông ta có mối với chủ đất — bà ấy là người thừa kế." }] },
+      g_b: { s: "Ngươi muốn nghe tên bà ấy không?", o: [
+        { t: "“Có. Hãy cho bà ấy một cái tên.”", g: "k", r: "Hoa. Bà tên Hoa. Ta đã khắc ở đáy nắp quan." },
+        { t: "“Không, biết tên càng đau thêm.”", g: "d", r: "Biết tên hay không, nắp quan vẫn dày ba gang." },
+        { t: "“Bà ấy có hận ông không?”", g: "f", r: "Bà gọi tên ta mỗi đêm. Ta nghe thấy từng tiếng." }] },
+      g_c: { s: "Ngươi định rời nghĩa địa này bằng cách nào?", o: [
+        { t: "“Cùng ông. Ông dẫn tôi ra.”", g: "k", r: "Lần đầu có người cần ta dẫn đường…" },
+        { t: "“Chặn lối của ông.”", g: "f", r: "Ha. Chặn một cái bóng?" },
+        { t: "“Chỉ tôi cái mộ bị cào.”", g: "d", r: "Hàng thứ ba, bia không tên. Ngươi sẽ nghe tiếng móng tay." }] }
+    },
+    E: { k: "Tư đặt chiếc xẻng xuống. Bóng ông tan vào sương, mặt đất thôi rung.", d: "“Hàng thứ ba, bia không tên.” Ông nói như đọc lại một lời thú tội cũ.", f: "Đất dưới chân rung lên. Một bàn tay xương xẩu thò ra khỏi nấm mồ." },
+    hint: "Bia không tên ở hàng mộ thứ ba có vết cào bên trong nắp quan. Ở đáy khắc hai chữ: ‘HOA’."
+  },
+  factory: {
+    items: ["Nến dầu hỏa", "Bảng chữ cái tháo từ máy", "Đồng xu chấm công"], who: "Chị Hạnh",
+    q1: "Ca đêm chưa hết giờ… Ai đã tắt máy? Ai cho phép tắt máy?",
+    o: [
+      { t: "“Chị là ai?”", g: "k", r: ["Hạnh, tổ trưởng chuyền ba. Tôi đếm đủ bốn mươi người vào ca, đếm lại bốn mươi người trong đêm lửa.", "Người đứng cuối hàng điểm danh. Mãi chưa được gọi tên."], q: "x_a" },
+      { t: "“Đêm ấy đã xảy ra chuyện gì?”", g: "d", r: ["Lửa bén từ kho hóa chất. Cửa thoát hiểm bị xích — ông chủ sợ công nhân lấy trộm hàng.", "Không có lửa trước — chỉ có khí. Họ khóa chúng tôi lại để kiểm kho rồi quên mở."], q: "x_b" },
+      { t: "“Làm sao rời khỏi nhà máy?”", g: "f", r: ["Cần chìa số 7 treo ở phòng bảo vệ. Chìa chưa từng được trao cho ai.", "Cửa chính tự mở khi đủ bốn mươi người được gọi tên. Ngươi mới nhớ được vài người."], q: "x_c" }],
+    Q: {
+      x_a: { s: "Tôi muốn ngươi nhớ tên bốn mươi người. Ngươi làm được không?", o: [
+        { t: "“Tôi sẽ cố nhớ từng tên.”", g: "k", r: "…Vậy là đủ. Danh sách ở ngăn kéo đồng hồ chấm công." },
+        { t: "“Tôi không có thời gian.”", g: "f", r: "Thời gian… chúng tôi cũng không có." },
+        { t: "“Ông chủ còn sống không?”", g: "d", r: "Sống. Ông ta giàu lên. Xây xưởng mới rất đẹp, có đủ cửa thoát hiểm." }] },
+      x_b: { s: "Ngươi đã từng bị khóa chưa?", o: [
+        { t: "“Rồi, nên tôi hiểu.”", g: "k", r: "…Vậy ngươi biết tiếng nắm đấm đập cửa." },
+        { t: "“Chưa. Nhưng tôi sẽ không để chuyện đó lặp lại.”", g: "d", r: "Ngươi nói nhẹ như người chưa từng thấy khói." },
+        { t: "“Sao chị còn ở lại làm?”", g: "f", r: "Vì ca chưa hết. Máy chưa tắt. Tôi là người cuối cùng." }] },
+      x_c: { s: "Ngươi ở đây để cứu mình hay cứu chúng tôi?", o: [
+        { t: "“Cứu cả hai.”", g: "k", r: "Ừ. Đó là câu trả lời duy nhất tôi muốn nghe." },
+        { t: "“Cứu mình, xin lỗi.”", g: "f", r: "Thành thật. Chúng tôi biết từ đầu." },
+        { t: "“Tôi muốn biết sự thật.”", g: "d", r: "Sự thật nằm trong sổ chấm công: số ghi 40, nhưng có ai đó sửa thành 36." }] }
+    },
+    E: { k: "Hạnh bấm nút tắt máy cuối cùng. Cả nhà máy chìm vào im lặng nhẹ nhõm.", d: "Chị đưa quyển sổ chấm công cháy sém: con số 40 bị tẩy, viết đè thành 36.", f: "Còi báo động rú lên. Mọi cỗ máy chạy ngược, nhả hơi nóng về phía ngươi." },
+    hint: "Sổ chấm công đêm cháy có con số bị tẩy sửa: 40 người thành 36. Bốn người đã bị xóa khỏi hồ sơ."
+  },
+  hospital: {
+    items: ["Nến trắng y tế", "Thẻ chữ cái nhựa", "Đồng xu của bé"], who: "Số 07",
+    q1: "Chị y tá bảo bé ngoan thì được ăn kẹo… Ai đang gọi số 07 đấy?",
+    o: [
+      { t: "“Em là ai?”", g: "k", r: ["Em không có tên. Ở đây gọi em là số 07. Hồi nhỏ mẹ gọi em là… quên rồi.", "Em là bản thứ bảy. Sáu bản trước bị đưa xuống tầng hầm."], q: "h_a" },
+      { t: "“Họ đã làm gì em?”", g: "d", r: ["Họ tiêm cho em thứ nước xanh, rồi đếm xem em còn thở được bao lâu.", "Họ không làm đau. Họ chỉ ghi chép. Cô biết ghi chép có thể đau thế nào không?"], q: "h_b" },
+      { t: "“Làm sao ra khỏi bệnh viện này?”", g: "f", r: ["Chị y tá có thẻ từ. Thẻ nằm trong túi áo choàng trắng ở phòng lạnh.", "Em chưa từng ra ngoài. Nếu cô ra được, nhớ chào bầu trời giúp em."], q: "h_c" }],
+    Q: {
+      h_a: { s: "Cô có sợ em không?", o: [
+        { t: "“Không. Em chỉ là một đứa trẻ.”", g: "k", r: "Chưa ai nói vậy… em muốn nắm tay cô." },
+        { t: "“Có. Em làm tôi sợ.”", g: "f", r: "Họ cũng nói thế rồi rút kim ra." },
+        { t: "“Ai đứng đầu thí nghiệm?”", g: "d", r: "Bác sĩ có đôi tay run. Ông đến thăm em mỗi tối và nói xin lỗi." }] },
+      h_b: { s: "Cô muốn em kể tiếp không? Có đoạn không đẹp.", o: [
+        { t: "“Kể đi, tôi nghe.”", g: "k", r: "Sáu bản kia không chết. Chúng ở trong tường, vẫn gọi em là chị." },
+        { t: "“Đủ rồi, đừng kể nữa.”", g: "f", r: "Cô sợ sự thật hơn cả em." },
+        { t: "“Tại sao họ chọn em?”", g: "d", r: "Vì em không có ai đến nhận." }] },
+      h_c: { s: "Cô sẽ quay lại thăm em chứ?", o: [
+        { t: "“Có. Tôi hứa.”", g: "k", r: "Hứa là thứ em thích nhất." },
+        { t: "“Không. Tôi sẽ không quay lại.”", g: "f", r: "Cô thật thà. Em sẽ nhớ." },
+        { t: "“Thẻ từ nằm chính xác ở đâu?”", g: "d", r: "Dưới đáy tủ đông số 3, gói trong khăn trắng." }] }
+    },
+    E: { k: "Số 07 ngả đầu vào lòng bàn tay vô hình rồi ngủ. Tiếng máy monitor lặng dần.", d: "Em chỉ vào chiếc tủ đông xa xa: “Đừng nói với bác sĩ tay run nhé.”", f: "Mọi chiếc monitor đồng loạt kêu một tiếng dài. Hành lang tối sầm." },
+    hint: "Một thẻ từ gói trong khăn trắng nằm dưới đáy tủ đông số 3 ở phòng lạnh. Ai đó đã giấu nó cho một đứa trẻ."
+  },
+  school: {
+    items: ["Nến trắng bàn giáo viên", "Bảng chữ cái viết phấn", "Đồng xu quỹ lớp"], who: "Cô Thu",
+    q1: "Các em ngồi xuống, cô điểm danh… Ai vừa gọi cô? Em nào chưa nộp bài?",
+    o: [
+      { t: "“Cô là ai?”", g: "k", r: ["Cô Thu, giáo viên chủ nhiệm 11A3. Cô quay lại lớp vì còn sót hai em.", "Cô là tiếng chuông cuối cùng của ngôi trường này."], q: "s_a" },
+      { t: "“Chuyện gì đã xảy ra với trường?”", g: "d", r: ["Hành lang cháy từ phòng thực hành. Ban giám hiệu nói học sinh ra hết rồi.", "Nhà trường tuyên bố sự cố điện. Sổ đầu bài ghi tiết ‘Sinh hoạt lớp’ lúc 22 giờ — làm gì có lớp nào học giờ đó."], q: "s_b" },
+      { t: "“Làm sao rời khỏi ngôi trường này?”", g: "f", r: ["Chuông tan học phải reo. Ai đó phải lên phòng truyền thanh.", "Cô khóa cửa lớp từ phía ngoài để các em không chạy lung tung. Chìa khóa giờ nằm đâu cô cũng quên."], q: "s_c" }],
+    Q: {
+      s_a: { s: "Em có thấy hai bạn ngồi cuối lớp không?", o: [
+        { t: "“Thấy. Họ đang đợi cô.”", g: "k", r: "Cảm ơn em. Cô nhẹ cả lòng." },
+        { t: "“Không, lớp trống.”", g: "f", r: "Trống… vì ai cũng nói thế." },
+        { t: "“Sao hai bạn đó còn ở lại?”", g: "d", r: "Vì sợ bị phạt. Cô đã dọa phạt nếu rời chỗ." }] },
+      s_b: { s: "Em có định nói sự thật về ngôi trường không?", o: [
+        { t: "“Có. Mọi người cần biết.”", g: "d", r: "Hồ sơ gốc kẹp trong cuốn sổ đầu bài ở phòng hiệu trưởng." },
+        { t: "“Không, chuyện đã qua rồi.”", g: "f", r: "Đã qua… mà sao chuông vẫn reo?" },
+        { t: "“Cô giận ai nhất?”", g: "k", r: "Giận chính cô. Cô dạy các em im lặng khi sợ." }] },
+      s_c: { s: "Em đã làm bài tập về nhà chưa?", o: [
+        { t: "“Rồi, em nộp cô đây.”", g: "k", r: "Giỏi lắm… cô cho điểm mười." },
+        { t: "“Chưa, và em sẽ không làm.”", g: "f", r: "Vậy em ở lại trực nhật." },
+        { t: "“Phòng truyền thanh ở đâu ạ?”", g: "d", r: "Tầng ba, cuối hành lang. Phím ‘tan học’ còn sáng đèn." }] }
+    },
+    E: { k: "Tiếng chuông tan học vang lên. Cô Thu cúi đầu chào lớp rồi tan trong ánh phấn.", d: "Cô đặt cuốn sổ đầu bài lên bàn, mở đúng trang có tiết học lúc 22 giờ.", f: "Cô gõ thước lên bảng, từng tiếng một. Tất cả cửa lớp đồng loạt đóng sập." },
+    hint: "Cuốn sổ đầu bài đêm xảy ra sự cố có tiết ‘Sinh hoạt lớp’ lúc 22 giờ — không có trường nào học vào giờ đó."
+  }
+};
+function SXB(M) { const pick = a => a[Math.random() < .5 ? 0 : 1]; return { q1: M.q1, o1: M.o.map(o => ({ ...o, r: pick(o.r) })) }; }
+function SXMAPEND(M, top) { const b = SXEND[top]; return { s: M.E[top], fx: top === "d" ? "Bạn nhận được một manh mối." : b.fx, run: top === "d" ? () => showNote?.("<i>" + M.hint + "</i>") : b.run }; }
+function sxFig(cx, ft, shake, speak, id) {
+  const C = {
+    forest: { robe: "#2b3a2c", skin: "#cdd6cf", hair: "#07090a", long: 1, eye: "#9fe8d0" },
+    castle: { robe: "#d9d2c6", skin: "#e0d6ce", hair: "#4a3020", crown: 1, eye: "#8fc8ff" },
+    cemetery: { robe: "#2a2118", skin: "#b9b3a0", hair: "#d8d4c8", hat: 1, eye: "#ffd27a" },
+    factory: { robe: "#3b4b5a", skin: "#7f6f66", hair: "#111", helmet: 1, eye: "#ff7a3a", burn: 1 },
+    hospital: { robe: "#cfd9de", skin: "#e4e8e6", hair: "#d0d0c8", small: 1, bandage: 1, eye: "#88ffe8" },
+    school: { robe: "#5e4638", skin: "#d4cbc0", hair: "#1a1210", bun: 1, glasses: 1, eye: "#ffffff" }
+  }[id] || {};
+  const sw = Math.sin(ft * .8) * 5, sh = shake > 0 ? (Math.random() - .5) * shake : 0, bob = Math.sin(ft * .8) * 4, al = .65 + .3 * Math.min(1, speak) + Math.sin(ft * 2.2) * .05, X = 280 + sw * .5 + sh, k = C.small ? .8 : 1, Y0 = C.small ? 40 : 0;
+  cx.save(); cx.globalAlpha = al;
+  if (C.long) { cx.fillStyle = C.hair; cx.beginPath(); cx.moveTo(X - 52, 70 + bob); cx.quadraticCurveTo(X - 85, 210, X - 70, 330); cx.lineTo(X + 70, 330); cx.quadraticCurveTo(X + 85, 210, X + 52, 70 + bob); cx.fill(); }
+  const rg = cx.createLinearGradient(0, 150, 0, 345); rg.addColorStop(0, C.robe); rg.addColorStop(1, "rgba(10,8,9,0)");
+  cx.fillStyle = rg; cx.beginPath(); cx.moveTo(X - 46 * k, 160 + Y0 + bob); cx.quadraticCurveTo(X - 100 * k, 230, X - 135 * k, 345); cx.lineTo(X + 135 * k, 345); cx.quadraticCurveTo(X + 100 * k, 230, X + 46 * k, 160 + Y0 + bob); cx.fill();
+  if (C.burn) { cx.fillStyle = "rgba(20,10,6,.55)"; for (let i = 0; i < 7; i++) cx.fillRect(X - 60 + i * 18, 200 + (i * 37) % 60, 14, 22); }
+  if (id === "hospital") { cx.fillStyle = "#6a7a80"; cx.font = "bold 22px Georgia"; cx.textAlign = "center"; cx.fillText("07", X, 240 + Y0 * .4); }
+  if (C.hair && !C.long) { cx.fillStyle = C.hair; cx.beginPath(); cx.ellipse(X, 96 + Y0 + bob, 48 * k, 54 * k, 0, 0, 7); cx.fill(); }
+  cx.fillStyle = C.skin; cx.beginPath(); cx.ellipse(X, 104 + Y0 + bob, 40 * k, 52 * k, 0, 0, 7); cx.fill();
+  if (C.bun) { cx.fillStyle = C.hair; cx.beginPath(); cx.ellipse(X, 58 + bob, 36, 20, 0, Math.PI, 0); cx.fill(); cx.beginPath(); cx.arc(X, 44 + bob, 14, 0, 7); cx.fill(); }
+  if (C.long) { cx.fillStyle = C.hair; cx.beginPath(); cx.ellipse(X, 70 + bob, 44, 22, 0, Math.PI, 0); cx.fill(); }
+  if (C.hat) { cx.fillStyle = "#14100c"; cx.fillRect(X - 62, 66 + bob, 124, 8); cx.fillRect(X - 36, 30 + bob, 72, 40); }
+  if (C.helmet) { cx.fillStyle = "#b8922a"; cx.beginPath(); cx.ellipse(X, 74 + bob, 46, 28, 0, Math.PI, 0); cx.fill(); cx.fillRect(X - 52, 72 + bob, 104, 6); }
+  if (C.crown) { cx.fillStyle = "#b39b50"; for (let i = -2; i <= 2; i++) { cx.beginPath(); cx.moveTo(X + i * 14 - 6, 62 + bob); cx.lineTo(X + i * 14, 40 + bob + Math.abs(i) * 4); cx.lineTo(X + i * 14 + 6, 62 + bob); cx.fill(); } }
+  const ey = 100 + Y0 + bob; cx.fillStyle = "#050404"; for (const d of [-1, 1]) { cx.beginPath(); cx.ellipse(X + d * 15 * k, ey, 9 * k, 12 * k, 0, 0, 7); cx.fill(); }
+  cx.fillStyle = C.eye; for (const d of [-1, 1]) { cx.globalAlpha = al * (.6 + Math.sin(ft * 3 + d) * .3); cx.beginPath(); cx.arc(X + d * 15 * k, ey + 1, 2.6, 0, 7); cx.fill(); } cx.globalAlpha = al;
+  if (C.glasses) { cx.strokeStyle = "#c8c0b0"; cx.lineWidth = 2; for (const d of [-1, 1]) { cx.beginPath(); cx.arc(X + d * 15, ey, 13, 0, 7); cx.stroke(); } cx.beginPath(); cx.moveTo(X - 2, ey); cx.lineTo(X + 2, ey); cx.stroke(); }
+  if (C.bandage) { cx.fillStyle = "#e9e9e2"; cx.fillRect(X - 42 * k, ey - 8, 84 * k, 14); }
+  cx.strokeStyle = "#2a0d0d"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(X - 12 * k, 132 + Y0 + bob); cx.quadraticCurveTo(X, 138 + Y0 + bob + speak * 8, X + 12 * k, 132 + Y0 + bob); cx.stroke();
+  for (const d of [-1, 1]) { const hx = X + d * 64 + Math.sin(ft * 1.3 + d) * 4, hy = 330; cx.fillStyle = C.robe; cx.beginPath(); cx.moveTo(X + d * 46 * k, 180 + Y0 + bob); cx.quadraticCurveTo(X + d * 130, 250, hx + d * 6, hy - 6); cx.lineTo(hx - d * 12, hy - 10); cx.quadraticCurveTo(X + d * 90, 240, X + d * 36, 200 + Y0 + bob); cx.fill(); cx.fillStyle = C.skin; cx.beginPath(); cx.ellipse(hx, hy + 6, 15, 7, d * .3, 0, 7); cx.fill(); }
+  cx.restore();
+}
 </script>
 </body>
 </html>
