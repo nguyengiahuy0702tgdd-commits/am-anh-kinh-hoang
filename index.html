@@ -534,6 +534,17 @@
 
 <!-- Mã game: nạp ĐÚNG thứ tự (file sau dùng/ghi đè hàm của file trước) -->
 <script>
+// ===== js/00-tuong-thich.js =====
+// ===== bản 103: tương thích iPhone/iPad đời cũ (iOS 15 trở lên, iPhone 11 trở đi) — chỉ thêm khi trình duyệt còn thiếu =====
+if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { configurable: true, writable: true, value: function (i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i]; } });
+if (!String.prototype.at) Object.defineProperty(String.prototype, "at", { configurable: true, writable: true, value: function (i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i]; } });
+if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+  r = Math.min(Math.abs(Array.isArray(r) ? r[0] || 0 : +r || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+  this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+};
+if (typeof structuredClone === "undefined") window.structuredClone = v => JSON.parse(JSON.stringify(v));
+</script>
+<script>
 // ===== js/01-cau-hinh.js =====
 // =====================================================================
 //  ÁM ẢNH KINH HOÀNG — game kinh dị giải đố 3D góc nhìn thứ nhất (WebGL2), nhiều map
@@ -14325,6 +14336,27 @@ SXL.school = {
   const setMode = on => { if (on === TOUCH) return; TOUCH = on; root.classList.toggle("touch", on); };
   if (TOUCH) root.classList.add("touch");
   if (PRIMARY) root.classList.add("mobile");
+  // ---- Tự xoay ngang: điện thoại đang dọc thì xoay cả game 90° (không cần người chơi xoay máy) ----
+  const dE = root, RW = () => dE.clientWidth, RH = () => dE.clientHeight;
+  let forceL = false;
+  const desc = n => Object.getOwnPropertyDescriptor(window, n) || Object.getOwnPropertyDescriptor(Window.prototype, n);
+  const dW = desc("innerWidth"), dH = desc("innerHeight"), realIW = () => dW && dW.get ? dW.get.call(window) : RW(), realIH = () => dH && dH.get ? dH.get.call(window) : RH();
+  try {
+    Object.defineProperty(window, "innerWidth", { configurable: true, get: () => forceL ? realIH() : realIW() });
+    Object.defineProperty(window, "innerHeight", { configurable: true, get: () => forceL ? realIW() : realIH() });
+  } catch (e) {}
+  window.PT = t => forceL ? { x: t.clientY, y: realIW() - t.clientX } : { x: t.clientX, y: t.clientY };   // tọa độ chạm → tọa độ trong game
+  const applyRot = () => {
+    const w = realIW(), h = realIH(), want = PRIMARY && h > w * 1.05;
+    const b = document.body; if (!b) return;
+    if (want) { b.style.width = h + "px"; b.style.height = w + "px"; b.style.left = w + "px"; } else if (forceL) { b.style.width = b.style.height = b.style.left = ""; }
+    if (want !== forceL) { forceL = want; root.classList.toggle("forceL", want); }
+    const key = w + "x" + h + forceL; if (key !== applyRot.k) { applyRot.k = key; try { resize(); } catch (e) {} try { window.dispatchEvent(new Event("resize")); } catch (e) {} }
+  };
+  window.addEventListener("resize", e => { if (e.isTrusted) setTimeout(applyRot, 60); }, true);
+  window.addEventListener("orientationchange", () => setTimeout(applyRot, 250));
+  try { visualViewport?.addEventListener("resize", () => setTimeout(applyRot, 60)); } catch (e) {}
+  if (PRIMARY) { applyRot(); setTimeout(applyRot, 300); setInterval(applyRot, 1500); }
 
   // ---------- 1. Bố cục cho màn hình nhỏ (cả máy tính cửa sổ hẹp) ----------
   const st = document.createElement("style");
@@ -14364,7 +14396,9 @@ SXL.school = {
   #rot { position: fixed; inset: 0; z-index: 200; background: #000; color: #e8dcd0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; font-family: var(--body), "Lora", serif; font-size: 18px; padding: 20px; }
   #rot .ph { width: 46px; height: 76px; border: 3px solid #c9302a; border-radius: 9px; animation: rotph 1.8s ease-in-out infinite; }
   @keyframes rotph { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-  @media (orientation: portrait) { html.mobile #rot { display: flex; } html.mobile body > *:not(#rot) { visibility: hidden; } }
+  /* điện thoại cầm dọc (hoặc bị khóa xoay / trình duyệt trong Zalo, Messenger không cho xoay): game tự xoay ngang */
+  html.forceL, html.forceL body { overflow: hidden !important; }
+  html.forceL body { position: fixed !important; top: 0 !important; margin: 0 !important; transform-origin: 0 0 !important; transform: rotate(90deg) !important; }
   html.touch #cine .cskip, html.touch #story .sk { font-size: 0 !important; }
   html.touch #cine .cskip::after { content: "Chạm: cảnh tiếp · Giữ 1 giây: bỏ qua"; font-size: 13px; }
   html.touch #story .sk::after { content: "Chạm để tiếp tục"; font-size: 13px; }
@@ -14382,7 +14416,7 @@ SXL.school = {
 
   if (!HAS) return;
   // laptop cảm ứng: chạm màn hình → hiện nút; dùng chuột/bàn phím → ẩn nút, trả lại điều khiển chuột như cũ
-  addEventListener("pointerdown", e => { if (e.pointerType === "touch" || e.pointerType === "pen") setMode(true); else if (e.pointerType === "mouse") setMode(false); }, true);
+  addEventListener("pointerdown", e => { if (e.pointerType === "touch" || e.pointerType === "pen") setMode(true); else if (e.pointerType === "mouse" && !PRIMARY) setMode(false); }, true);
   addEventListener("mousemove", e => { if (!PRIMARY && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) && !e.sourceCapabilities?.firesTouchEvents) setMode(false); }, true);
   addEventListener("keydown", e => { if (!PRIMARY && e.isTrusted && TOUCH && !/^(Space|Enter|Escape)$/.test(e.code)) setMode(false); }, true);
 
@@ -14442,17 +14476,17 @@ SXL.school = {
     keys.KeyW = ny < -.35; keys.KeyS = ny > .35; keys.KeyA = nx < -.35; keys.KeyD = nx > .35;
   };
   const stopMove = () => { sid = null; stick.style.display = "none"; ghost.style.display = ""; keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = false; knob.style.transform = ""; };
-  zl.addEventListener("touchstart", e => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.left = sx + "px"; stick.style.top = sy + "px"; stick.style.display = "block"; ghost.style.display = "none"; setMove(0, 0); }, { passive: false });
-  zl.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) setMove(t.clientX - sx, t.clientY - sy); }, { passive: false });
+  zl.addEventListener("touchstart", e => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; ({ x: sx, y: sy } = PT(t)); stick.style.left = sx + "px"; stick.style.top = sy + "px"; stick.style.display = "block"; ghost.style.display = "none"; setMove(0, 0); }, { passive: false });
+  zl.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) { const q = PT(t); setMove(q.x - sx, q.y - sy); }; }, { passive: false });
   for (const ev of ["touchend", "touchcancel"]) zl.addEventListener(ev, e => { for (const t of e.changedTouches) if (t.identifier === sid) stopMove(); });
 
   // vùng phải: vuốt để nhìn; chạm nhẹ (không vuốt) = dùng vũ khí như bấm chuột trái
   let lid = null, lx = 0, ly = 0, lt = 0, moved = 0;
-  zr.addEventListener("touchstart", e => { e.preventDefault(); if (lid !== null) return; const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; lt = Date.now(); moved = 0; }, { passive: false });
+  zr.addEventListener("touchstart", e => { e.preventDefault(); if (lid !== null) return; const t = e.changedTouches[0]; lid = t.identifier; ({ x: lx, y: ly } = PT(t)); lt = Date.now(); moved = 0; }, { passive: false });
   zr.addEventListener("touchmove", e => {
     e.preventDefault();
     for (const t of e.changedTouches) if (t.identifier === lid) {
-      const dx = t.clientX - lx, dy = t.clientY - ly; lx = t.clientX; ly = t.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      const q = PT(t), dx = q.x - lx, dy = q.y - ly; lx = q.x; ly = q.y; moved += Math.abs(dx) + Math.abs(dy);
       if (S.paused) continue;
       const k = (SET.sens || 5) / 5 * .0058;
       P1.a += dx * k; P1.pitch = Math.max(-1.1, Math.min(1.1, P1.pitch - dy * k * (SET.invert ? -1 : 1)));
@@ -14494,6 +14528,14 @@ SXL.school = {
   };
   for (const ev of ["touchend", "click"]) document.addEventListener(ev, unlockAudio, true);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) try { if (ac && ac.state !== "running") ac.resume().catch?.(() => {}); } catch (e) {} });
+
+  // ---------- 7c. Hướng dẫn đầu game: chữ cho màn cảm ứng ----------
+  try {
+    const TT = ["Kéo <b>cần điều khiển</b> bên trái để di chuyển", "<b>Vuốt</b> nửa màn hình bên phải để nhìn xung quanh", "Chạm nút <b>Đèn pin</b> để tắt / bật đèn — pin có hạn",
+      "Chạm nút <b>Chạy</b> rồi đi — nhưng tiếng chân sẽ dụ chúng tới", "Nhìn vào đồ vật có chữ gợi ý rồi chạm nút <b>Tương tác</b>", "Chạm nút <b>Bản đồ</b> để mở, chạm lần nữa để đóng",
+      "Chạm nút <b>Nhiệm vụ</b> để xem việc cần làm. Mỗi việc xong sẽ đánh thức thêm thứ trong bóng tối..."];
+    TUT_STEPS.forEach((st, i) => { const o = st.t; if (TT[i]) st.t = () => TOUCH ? TT[i] : o(); });
+  } catch (e) {}
 
   // ---------- 8. Hiện / ẩn bộ điều khiển theo trạng thái game ----------
   const vis = id => { const el = $(id); return el && !el.classList.contains("hidden"); };
