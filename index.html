@@ -13618,6 +13618,8 @@ const HOUSE_LAY = {
     { box: [2, 15, 8, 22], items: [["n", 3.0, "r_bookTall", 15], ["n", 4.6, "r_bookTall", 15], ["n", 6.2, "r_bookTall", 15], ["e", 17.5, "r_piano", 8], ["e", 15.9, "r_painting", 8], ["e", 20.0, "r_clockW", 8], ["c", 4.8, 18.4, 0, "r_rug"], ["c", 4.2, 18.5, 0, "r_armchairs"]] },
     { box: [2, 22, 13, 35], items: [["n", 10.2, "r_tvset", 22], ["n", 8.7, "r_bookTall", 22], ["n", 11.8, "r_bookTall", 22], ["c", 10, 25.2, 0, "r_rug"], ["c", 10, 27.0, -Math.PI / 2, "r_sofaSet"], ["c", 7.0, 25.0, 0, "r_armchairs"], ["w", 29.6, "r_bookTall", 2], ["w", 26.0, "r_painting", 2], ["w", 30.8, "r_painting", 2], ["s", 3.5, "r_dresser", 35], ["s", 8.0, "r_piano", 35], ["e", 29.0, "r_clockW", 13], ["e", 31.6, "r_painting", 13], ["c", 4.6, 30.5, 0, "r_rug"], ["c", 4.6, 30.5, Math.PI, "r_round"]] },
     { box: [24, 22, 34, 34], items: [["w", 23.4, "r_coatrack", 24], ["w", 25.2, "r_painting", 24], ["w", 31.0, "r_painting", 24], ["w", 32.6, "r_dresser", 24], ["e", 23.0, "r_painting", 34], ["e", 29.0, "r_piano", 34], ["e", 32.0, "r_deer", 34], ["n", 25.6, "r_painting", 22], ["n", 32.4, "r_painting", 22], ["c", 28.5, 30.6, 0, "r_rug"], ["c", 28.5, 30.6, 0, "r_round"], ["c", 26.0, 30.6, 0, "r_armchairs"], ["c", 31.0, 30.6, Math.PI, "r_armchairs"]] },
+    // nhà xe: một chiếc xe cũ ở giữa, đồ nghề dọc tường, thùng chồng ở góc — chừa lối đi rộng quanh xe
+    { box: [40, 2, 56, 13], items: [["c", 47.2, 7.2, 0, "r_oldcar"], ["n", 44.0, "r_workbench", 2], ["n", 46.4, "r_shelfMetal", 2], ["n", 50.6, "r_drums", 2], ["e", 6.0, "r_shelfMetal", 56], ["e", 8.2, "r_wallShelf", 56], ["s", 51.0, "r_workbench", 13], ["s", 47.6, "r_bicycle", 13], ["c", 54.6, 11.6, 0, "r_boxStack"], ["w", 9.0, "r_wallShelf", 40]] },
   ],
   t2: [
     { box: [2, 2, 15, 10], items: [["e", 2.6, "r_bookTall", 15], ["e", 6.2, "r_bookTall", 15], ["e", 7.8, "r_bookTall", 15], ["w", 3.0, "r_bookTall", 2], ["w", 6.8, "r_bookTall", 2], ["s", 3.2, "r_bookTall", 10], ["s", 4.8, "r_bookTall", 10], ["s", 6.4, "r_bookTall", 10], ["s", 11.0, "r_bookTall", 10], ["s", 12.6, "r_bookTall", 10], ["n", 4.0, "r_desk", 2], ["n", 11.0, "r_painting", 2], ["c", 8.5, 5.6, 0, "r_rug"], ["c", 8.5, 5.2, Math.PI / 2, "r_globeDesk"], ["c", 5.6, 6.0, 0, "r_armchairs"], ["c", 11.4, 6.0, Math.PI, "r_armchairs"]] },
@@ -13699,7 +13701,7 @@ setupTasks = (o => function () {
       F = F0; return f._sxc = { lab, bl, W };
     };
     const spot = (f, minD = 6) => { const C = comp(f); for (let k = 0; k < 60; k++) { const p = wSpot(f, minD, 999, P1.x, P1.y) || wSpot(f, 2, 999, P1.x, P1.y); if (p && C.lab[Math.floor(p.y) * C.W + Math.floor(p.x)] === C.bl) return p; } return null; };
-    defs.forEach((d, i) => { const f = FLOORS[ids[i]] || FLOORS.t1, p = spot(f); if (!p) return; f.sprites.push({ x: p.x, y: p.y, k: d[0], rot: Math.random() * 6.28, act: d[0], reach: 1.6, wide: .3, sxKey: d[1], sxName: d[2] }); f.lights.push({ x: p.x, y: p.y, h: .3, i: .55, r: 1, g: .7, b: .3, f: .8, w: 1 }); });
+    defs.forEach((d, i) => { const f = FLOORS[ids[i]] || FLOORS.t1, p = spot(f); if (!p) return; f.sprites.push({ x: p.x, y: p.y, k: d[0], rot: Math.random() * 6.28, act: d[0], reach: 1.6, wide: .3, sxKey: d[1], sxName: d[2] }); });
     const f = FLOORS[ids[0]] || F, p = spot(f, 4); if (p) f.sprites.push({ x: p.x, y: p.y, k: "sx_t", act: "sx_t", reach: 1.9, wide: .5, solid: .5, rot: 0 });
     TASKS.push({ id: "sx", kind: "sx", name: "Cầu cơ: nhặt " + nm.map((n, i) => n.toLowerCase() + " (" + ((FLOORS[ids[i]] || F).name || "").toLowerCase() + ")").join(", ") + " rồi mang tới bàn cầu cơ (E)", need: 3, got: 0 });
   } catch (e) { console.warn("sx setup", e); }
@@ -13777,24 +13779,33 @@ function sxStart() {
     for (const [x, y] of [[90, 330], [470, 330], [280, 392]]) { cx.fillStyle = "#222"; cx.fillRect(x - 5, y - 6, 10, 30); const f2 = 6 + Math.sin(ft * 9 + x) * 1.5; cx.fillStyle = "#ffb050"; cx.beginPath(); cx.ellipse(x, y - 12, 3, f2, 0, 0, 7); cx.fill(); }
     speak *= .97; shake *= .9; raf = requestAnimationFrame(draw);
   }; draw();
-  let ty = 0; const type = (s, cb) => { clearInterval(ty); let i = 0; txt.textContent = ""; speak = 1; ty = setInterval(() => { txt.textContent = s.slice(0, ++i); if (i >= s.length) { clearInterval(ty); cb && cb(); } }, SX.fast ? 2 : 28); };
-  const keysH = e => { if (/^[1-3]$/.test(e.key) && opts.children[+e.key - 1]) { e.preventDefault(); e.stopPropagation(); opts.children[+e.key - 1].click(); } };
+  let ty = 0, typing = null, waitCb = null;
+  const hintEl = document.createElement("div"); hintEl.style.cssText = "font-size:13px;opacity:.6;letter-spacing:1px;min-height:18px;text-align:center"; txt.after(hintEl);
+  const type = (s, cb) => { clearInterval(ty); let i = 0; txt.textContent = ""; speak = 1; hintEl.textContent = "";
+    const done = () => { clearInterval(ty); typing = null; txt.textContent = s; cb && cb(); };
+    typing = done; ty = setInterval(() => { txt.textContent = s.slice(0, ++i); if (i >= s.length) done(); }, SX.fast ? 2 : 32); };
+  const wait = cb => { if (SX.fast) return cb(); hintEl.textContent = "▶ Bấm Space (hoặc click) để tiếp tục"; waitCb = () => { waitCb = null; hintEl.textContent = ""; cb(); }; };
+  const next = () => { if (typing) typing(); else if (waitCb) waitCb(); };
+  ov.addEventListener("click", e => { if (e.target.tagName !== "BUTTON") next(); });
+  const keysH = e => { if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); next(); return; } if (/^[1-3]$/.test(e.key) && opts.children[+e.key - 1] && !typing) { e.preventDefault(); e.stopPropagation(); opts.children[+e.key - 1].click(); } };
   addEventListener("keydown", keysH, true);
-  const tally = { k: 0, d: 0, f: 0 };
+  const tally = { k: 0, d: 0, f: 0 }, L = SXL[MAPID];
+  const seq = (lines, cb) => { let i = 0; const nx = () => { if (i >= lines.length) return cb(); const s = lines[i++]; type(s, () => i >= lines.length ? cb() : wait(nx)); }; nx(); };
   const ask = (opt, nextFn) => { opts.innerHTML = ""; opt.forEach((o, i) => { const b = document.createElement("button"); b.textContent = `${i + 1}. ${o.t}`; b.style.cssText = "background:#120d0a;color:#d9cdb8;border:1px solid #5a4630;padding:10px 14px;font:inherit;cursor:pointer;text-align:left;border-radius:3px"; b.onmouseenter = () => b.style.background = "#241810"; b.onmouseleave = () => b.style.background = "#120d0a"; b.onclick = () => { opts.innerHTML = ""; tally[o.g]++; shake = 8; noise(.2, 120, .5, .6); nextFn(o); }; opts.appendChild(b); }); };
   const finish = () => {
     const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0], E = M ? SXMAPEND(M, top) : SXEND[top];
-    type(E.s, () => setTimeout(() => {
-      txt.textContent = E.fx; ov.style.transition = "opacity 1.6s"; setTimeout(() => {
+    seq(L ? L.end[top] : [E.s], () => wait(() => {
+      txt.textContent = E.fx; ov.style.transition = "opacity 1.6s"; wait(() => {
         ov.style.opacity = 0; setTimeout(() => {
           cancelAnimationFrame(raf); removeEventListener("keydown", keysH, true); ov.remove(); sxEl = null; SX.on = false; SX.done = true; S.paused = false;
           SX.keys.forEach(removeItem); const q = TASKS.find(q => q.id === "sx"); if (q) q.got = q.need; renderTasks(); progress(); flicker(1.2); try { E.run(); } catch (e) {}
           say("Bạn tỉnh lại bên chiếc bàn tròn. Nến đã tắt, đồng xu biến mất. Cảm giác vừa nói chuyện với ai đó… vẫn còn lạnh trên gáy."); S.sxEnd = top;
         }, 1700);
-      }, 2600);
-    }, 1200));
+      });
+    }));
   };
-  type(tree.q1, () => ask(tree.o1, o1 => type(o1.r, () => setTimeout(() => { const q2 = QQ[o1.q]; type(q2.s, () => ask(q2.o, o2 => type(o2.r, () => setTimeout(finish, 1800)))); }, 1400))));
+  if (L) { const round = n => { if (n >= L.rounds.length) return finish(); const R = L.rounds[n]; seq(R.g, () => ask(R.o, o => seq(o.r, () => wait(() => round(n + 1))))); }; seq(L.intro, () => wait(() => round(0))); }
+  else type(tree.q1, () => ask(tree.o1, o1 => type(o1.r, () => wait(() => { const q2 = QQ[o1.q]; type(q2.s, () => ask(q2.o, o2 => type(o2.r, () => wait(finish)))); }))));
 }
 window.sxStart = sxStart;
 
@@ -13946,7 +13957,7 @@ const SXMAP = {
   }
 };
 function SXB(M) { const pick = a => a[Math.random() < .5 ? 0 : 1]; return { q1: M.q1, o1: M.o.map(o => ({ ...o, r: pick(o.r) })) }; }
-function SXMAPEND(M, top) { const b = SXEND[top]; return { s: M.E[top], fx: top === "d" ? "Bạn nhận được một manh mối." : b.fx, run: top === "d" ? () => showNote?.("<i>" + M.hint + "</i>") : b.run }; }
+function SXMAPEND(M, top) { const b = SXEND[top]; return { s: M.E[top], fx: top === "d" ? "Bạn nhận được một manh mối." : b.fx.replace("Linh", M.who), run: top === "d" ? () => showNote?.("<i>" + M.hint + "</i>") : b.run }; }
 function sxFig(cx, ft, shake, speak, id) {
   const C = {
     forest: { robe: "#2b3a2c", skin: "#cdd6cf", hair: "#07090a", long: 1, eye: "#9fe8d0" },
@@ -13985,10 +13996,498 @@ gameStep = (o => function (dt) {
     if (!S.started || S.paused || S.ending || !F || (MAPID !== "house" && !SXMAP[MAPID])) return;
     for (const s of F.sprites) {
       if (s.taken || !/^sx_/.test(s.k) || s.sxSeen) continue;
-      if (Math.hypot(s.x - P1.x, s.y - P1.y) < 5) { s.sxSeen = 1; say(s.k === "sx_t" ? "Một chiếc bàn tròn đặt giữa phòng, có chỗ để bày nến, bảng chữ và đồng xu. Đây hẳn là nơi cầu cơ." : "Có thứ gì đó le lói ánh vàng ấm gần đây… (đi lại gần, bấm E để nhặt)"); break; }
+      if (Math.hypot(s.x - P1.x, s.y - P1.y) < 5) { s.sxSeen = 1; say(s.k === "sx_t" ? "Một chiếc bàn tròn đặt giữa phòng, có chỗ để bày nến, bảng chữ và đồng xu. Đây hẳn là nơi cầu cơ." : "Hình như có món đồ dùng để cầu cơ ở gần đây… (lại gần, bấm E để nhặt)"); break; }
     }
   } catch (e) {}
 })(gameStep);
+
+// ===== bản 101: sửa theo phản hồi người chơi =====
+// (1) Vật phẩm nhiệm vụ trông ĐÚNG với tên — không còn là "hộp gỗ" chung chung
+T.sxBoard = tex(g => {
+  R(g, 0, 0, 128, 128, "#5a3a20"); R(g, 4, 4, 120, 120, "#cdb88c");
+  g.fillStyle = "#1a0e06"; g.textAlign = "center"; g.font = "bold 11px serif";
+  g.fillText("CÓ", 22, 24); g.fillText("KHÔNG", 104, 24); g.beginPath(); g.arc(64, 20, 8, 0, 7); g.fill(); g.fillStyle = "#cdb88c"; g.beginPath(); g.arc(68, 18, 7, 0, 7); g.fill(); g.fillStyle = "#1a0e06";
+  g.font = "bold 12px serif"; g.fillText("ABCDEFGHIJKLM", 64, 52); g.fillText("NOPQRSTUVWXYZ", 64, 72); g.fillText("1234567890", 64, 92); g.font = "bold 10px serif"; g.fillText("TẠM BIỆT", 64, 115);
+}, null);
+T.sxPhoto = tex(g => {   // ảnh gia đình cũ màu nâu đỏ, viền trắng, một góc bị xé
+  R(g, 0, 0, 128, 96, "#e8e0cc"); R(g, 8, 8, 112, 80, "#5a4030");
+  for (const [x, h] of [[34, 46], [64, 40], [94, 52]]) { g.fillStyle = "#1e130c"; g.beginPath(); g.arc(x, 88 - h - 8, 8, 0, 7); g.fill(); R(g, x - 11, 88 - h, 22, h, "#1e130c"); }
+  g.fillStyle = "#000"; g.beginPath(); g.moveTo(96, 0); g.lineTo(128, 0); g.lineTo(128, 40); g.lineTo(118, 30); g.lineTo(110, 18); g.lineTo(100, 12); g.fill();
+});
+T.sxWax = tex(g => { R(g, 0, 0, 64, 64, "#2a2226"); for (let i = 0; i < 20; i++) R(g, rnd() * 64, rnd() * 64, 2, 9, "rgba(140,110,90,.4)"); R(g, 0, 0, 64, 10, "#5a4a40"); }, null, 64, 64);
+T.sxCloth = tex(g => { R(g, 0, 0, 64, 64, "#8a1010"); g.strokeStyle = "#e0b850"; g.lineWidth = 3; g.strokeRect(5, 5, 54, 54); }, null, 64, 64);
+["sx_c", "sx_b", "sx_k", "sx_t", "sx_doll"].forEach(k => NOSCALE.add(k));
+furniture = (o => function (v, s) {
+  if (s.k === "sx_doll") {        // búp bê bé Bông: to gần bằng thật (~60 cm), váy trắng, nơ đỏ to
+    const fc = facing(s.rot ?? -Math.PI / 2), X = XF(s.x, s.base || 0, s.y, fc.c, fc.s, 1.55);
+    figure(v, X, T.whiteDress, T.dollFace, T.hair, 1); pbox(v, X, -.13, .34, -.03, .13, .43, .04, T.redcloth); pcyl(v, X, 0, 0, .2, .215, .1, .1, 10, T.redcloth, T.redcloth); return;
+  }
+  if (s.k !== "sx_c" && s.k !== "sx_b" && s.k !== "sx_k") return o(v, s);
+  const fc = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, fc.c, fc.s, s.k === "sx_b" ? .85 : 1);
+  if (s.k === "sx_c") {           // 3 cây nến đen trên đĩa đồng → nhìn là biết "nến"
+    pcyl(v, X, 0, 0, 0, .02, .16, .16, 12, T.brass || T.metal, T.brass || T.metal);
+    for (const [x, z, h] of [[0, 0, .2], [.07, .05, .15], [-.07, .04, .12]]) { pcyl(v, X, x, z, .02, .02 + h, .03, .028, 10, T.sxWax, T.sxWax); pcyl(v, X, x, z, .025 + h, .09 + h, .02, 0, 6, T.flame); }
+  } else if (s.k === "sx_b") {    // bảng chữ cầu cơ nằm trên sàn + con trỏ gỗ hình giọt nước
+    pbox(v, X, -.26, 0, -.19, .26, .025, .19, { all: T.darkwood, t: T.sxBoard });
+    pbox(v, X, -.05, .025, -.02, .05, .04, .07, T.darkwood); pcyl(v, X, 0, .02, .04, .045, .022, .022, 8, T.glassB || T.metal, T.glassB || T.metal);
+  } else {                         // đồng xu to nằm trên khăn đỏ
+    pbox(v, X, -.1, 0, -.1, .1, .006, .1, T.sxCloth);
+    pcyl(v, X, 0, 0, .006, .014, .035, .035, 14, T.brass || T.metal, T.tkCoin || T.brass);
+  }
+})(furniture);
+taskModel = (o => function (v, s) {
+  if (!(s.tkind === "collect" || s.tkind === "note")) return o(v, s);
+  const fc = facing(s.rot || 0), X = XF(s.x, 0, s.y, fc.c, fc.s, 1), tx = T[s.ttex] || T.paperSheet, B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m);
+  if (s.tkind === "note") {        // trang giấy rời nằm mở trên sàn, kèm cây bút
+    B(-.15, 0, -.105, .15, .008, .105, T.darkwood); B(-.145, .008, -.1, -.004, .012, .1, tx); B(.004, .008, -.1, .145, .012, .1, tx); B(.05, .012, .11, .17, .02, .118, T.dark || T.darkwood);
+    return;
+  }
+  const t = s.ttex;
+  if (t === "tkPhoto" || t === "tkCard") {   // tấm ảnh / thẻ rơi trên sàn, có viền trắng như ảnh thật
+    B(-.08, 0, -.055, .08, .004, .055, T.paperSheet || T.clWhite); B(-.072, .004, -.048, .072, .006, .048, t === "tkPhoto" ? T.sxPhoto : tx);
+  } else if (t === "tkTalis") {               // lá bùa vàng dán trên cọc tre
+    pcyl(v, X, 0, -.02, 0, .45, .012, .01, 6, T.bark || T.darkwood, T.bark || T.darkwood); B(-.04, .2, -.003, .04, .42, .003, tx);
+  } else if (t === "tkBadge" || t === "tkCoin") { // huy hiệu / đồng xu to dựng trên giá nhỏ
+    pcyl(v, X, 0, 0, 0, .008, .04, .04, 14, T.metal, tx);
+  } else if (t === "tkBand") {                // vòng tay bệnh nhân: vòng nhựa + thẻ số
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; B(Math.cos(a) * .045 - .01, 0, Math.sin(a) * .045 - .01, Math.cos(a) * .045 + .01, .012, Math.sin(a) * .045 + .01, T.clWhite || T.paperSheet); }
+    B(-.03, .012, -.015, .03, .015, .015, tx);
+  } else { B(-.08, 0, -.055, .08, .006, .055, tx); }
+})(taskModel);
+// ánh sáng ấm nhẹ + nhắc tên khi lại gần cho mọi vật phẩm nhiệm vụ
+setupTasks = (o => function () {
+  const r = o.apply(this, arguments);
+
+  if (MAPID === "house") try {   // búp bê bé Bông: có ánh sáng đỏ nhạt để dễ thấy
+    for (const id in FLOORS) for (const s of FLOORS[id].sprites) if (s.act === "doll" && !s.taken && (s.k = "sx_doll", s.t = null, s.rot = Math.PI / 2, 1)) {}
+  } catch (e) {}
+  return r;
+})(setupTasks);
+gameStep = (o => function (dt) {
+  o(dt);
+  try {
+    if (!S.started || S.paused || S.ending || !F || (S._nearT = (S._nearT || 0) - dt) > 0) return; S._nearT = .4;
+    for (const s of F.sprites) {
+      if (s.taken || s.nearSeen || !s.act || Math.hypot(s.x - P1.x, s.y - P1.y) > 4) continue;
+      if (s.k === "task" && (s.tkind === "collect" || s.tkind === "note")) { const q = TASKS.find(z => z.id === s.tk); if (!q || q.got >= q.need) continue; s.nearSeen = 1; say(`Gần đây có ${q.kind === "note" ? "một trang giấy rơi" : q.item} — nhiệm vụ “${q.name}”. Lại gần bấm E.`); break; }
+      if (s.act === "doll") { s.nearSeen = 1; say("Con búp bê thắt nơ đỏ nằm cạnh giường — đó là bé Bông của Linh. Bấm E để nhặt."); break; }
+    }
+  } catch (e) {}
+})(gameStep);
+// (2) Mục tiêu cuối: chỉ nói vị trí búp bê, không giải thích cách mở cửa
+{ const g = GOALS.find(x => /Nhập mã 4 số/.test(x[1])); if (g) g[1] = "Nhập mã 4 số vào cửa chính ở sảnh. (Muốn kết thúc tốt: đặt búp bê bé Bông — ở phòng Linh, lầu 1 — lên bàn thờ dưới hầm trước.)"; }
+// (3) Cầu cơ: dùng phông chữ của game (đủ dấu tiếng Việt) thay cho Georgia
+sxStart = (o => function () {
+  const r = o.apply(this, arguments);
+  try { if (sxEl) { sxEl.style.fontFamily = 'var(--body), "Lora", "Segoe UI", Arial, sans-serif'; sxEl.querySelectorAll("button").forEach(b => b.style.fontFamily = "inherit"); new MutationObserver(() => sxEl && sxEl.querySelectorAll("button").forEach(b => b.style.fontFamily = "inherit")).observe(sxEl, { childList: true, subtree: true }); } } catch (e) {}
+  return r;
+})(sxStart);
+window.sxStart = sxStart;
+// (4) Ma luôn "dí theo": con nào lâu không lại gần bạn (đứng chờ ngoài tầm, kẹt góc, khác tầng…) sẽ dịch tới một chỗ khuất cách bạn 9–14 ô rồi tiếp tục săn
+gameStep = (o => function (dt) {
+  o(dt);
+  try {
+    if (!S.started || S.paused || S.ending || !S.woke || !F || (NET.ok && !NET.host)) return;
+    const lim = { de: 45, tb: 32, kho: 24, sieu: 16 }[Object.keys(DIFF).find(k => DIFF[k] === D)] || 32;
+    for (const g of ghosts) {
+      if (g._near == null) g._near = t;
+      const same = g.floor === F.id || g.floor == null, d = same ? Math.hypot(g.x - P1.x, g.y - P1.y) : 99;
+      if (d < 9 || g.ko > t || g.gone > t || player.hidden) { g._near = t; continue; }
+      if (t - g._near < lim) continue;
+      for (let k = 0; k < 80; k++) {
+        const a = Math.random() * 6.28, r = 9 + Math.random() * 5, x = P1.x + Math.cos(a) * r, y = P1.y + Math.sin(a) * r;
+        if (!canStand(x, y) || lineClear(P1.x, P1.y, x, y)) continue;
+        g.x = x; g.y = y; if (g.floor != null) g.floor = F.id; g.arrive = 0; g.tx = P1.x; g.ty = P1.y; if (g.state) g.state = "search"; g.tp = t + 5; g._near = t;
+        if (Math.random() < .5) { noise(.5, 120, .45, .6); say("Có tiếng bước chân lê lết đâu đó rất gần… nó đang tìm bạn."); }
+        break;
+      }
+      if (t - g._near >= lim) g._near = t - lim + 3;   // chưa tìm được chỗ → thử lại sau 3 giây
+    }
+  } catch (e) {}
+})(gameStep);
+
+// ===== bản 102: HỘI THOẠI CẦU CƠ DÀI — 5 lượt hỏi; ma kể lý do, cầu xin được giải thoát / siêu thoát =====
+// Mỗi lượt: lời ma (bấm Space qua từng câu) → 3 lựa chọn (k: thương cảm · d: truy hỏi · f: lạnh lùng) → ma đáp theo hướng đã chọn.
+const SXL = {};
+SXL.house = {
+  intro: ["…Lạnh quá. Có ai vừa thắp nến cho em sao?", "Đã bao nhiêu năm rồi… em không nhớ nữa. Chiếc đồng hồ dưới nhà cứ đứng mãi ở mười hai giờ, như thể đêm ấy chưa bao giờ kết thúc.", "Anh đừng sợ. Em không muốn làm anh đau. Em chỉ muốn có ai đó nghe em nói… một lần thôi."],
+  rounds: [
+    { g: ["Anh muốn hỏi gì em?"], o: [
+      { t: "“Em là ai? Kể cho tôi nghe đi.”", g: "k", r: ["Em là Linh. Năm mười một tuổi, em có một người bạn sống trong tủ quần áo. Mẹ bảo em tưởng tượng.", "Bạn ấy hát cho em ngủ… rồi một đêm bạn ấy thì thầm: “Mình đổi chỗ cho nhau nhé, chỉ một đêm thôi.”"] },
+      { t: "“Tại sao căn nhà này bị ám?”", g: "d", r: ["Vì em chưa đi được. Em bị kẹt ở giữa — không còn sống, mà cũng chẳng chết hẳn.", "Đêm nào em cũng đi khắp các phòng tìm lối ra, nhưng cánh cửa nào cũng dẫn em về lại căn phòng của mình."] },
+      { t: "“Cô là thứ đã giết những người ở đây?”", g: "f", r: ["Không… em xin anh, đừng nói thế. Em chưa từng muốn ai chết cả.", "Là nó. Cái thứ đã lấy chỗ của em. Nó mặc váy của em, nói bằng giọng của em… và người ta tưởng đó là em."] }] },
+    { g: ["Đêm ấy… em đã gật đầu. Em ngốc lắm phải không anh?", "Em chui vào tủ, còn bạn ấy nằm lên giường em. Sáng ra, cửa tủ không mở được nữa."], o: [
+      { t: "“Em không ngốc. Em chỉ là một đứa trẻ.”", g: "k", r: ["…Anh là người đầu tiên nói vậy với em.", "Mẹ gõ cửa tủ suốt một tuần liền. Em nghe tiếng mẹ khóc mà không cách nào trả lời. Mẹ ơi… con ở ngay đây mà."] },
+      { t: "“Thứ đó là gì? Nó còn ở đây không?”", g: "d", r: ["Nó vẫn ở đây. Nó là cái bóng anh thấy cuối hành lang, là tiếng cười khúc khích trên lầu.", "Nó đói lắm. Nó cần thêm một người để đổi chỗ… và bây giờ nó đang nhìn anh."] },
+      { t: "“Đó là lựa chọn của em. Em phải tự chịu.”", g: "f", r: ["Vâng… em biết. Em đã chịu suốt bao nhiêu năm rồi.", "Nhưng anh có biết ở trong bóng tối một mình là thế nào không? Không ai gọi tên mình… đến chính mình cũng quên dần tên mình."] }] },
+    { g: ["Bố mẹ em bỏ đi. Ngôi nhà bị bán rồi bỏ hoang. Chỉ còn bé Bông ở lại với em.", "Rồi ai đó mang di ảnh của em xuống hầm, đặt cạnh cái nồi hơi lạnh ngắt. Dưới đó tối lắm anh ơi…"], o: [
+      { t: "“Bé Bông là con búp bê của em phải không?”", g: "k", r: ["Vâng… nó có cái nơ đỏ mẹ thắt cho. Đêm nào em cũng ôm nó ngủ.", "Nếu bé Bông được về bên ảnh em… có lẽ em sẽ thôi lạc đường. Có lẽ em sẽ nhớ ra lối về."] },
+      { t: "“Ai đã mang di ảnh của em xuống hầm?”", g: "d", r: ["Bố em. Bố sợ phải nhìn thấy em mỗi sáng.", "Bố không biết rằng từ hôm đó, em chỉ đứng được dưới hầm, ngước nhìn cầu thang mà không bước lên nổi."] },
+      { t: "“Tôi chẳng quan tâm con búp bê của em.”", g: "f", r: ["…Em xin lỗi. Em nói nhiều quá.", "Chỉ là… ở đây chẳng còn ai để em kể. Bé Bông cũng đâu nói được."] }] },
+    { g: ["Anh ơi… em mệt lắm rồi.", "Em không muốn ám ai nữa. Em không muốn nghe người ta gào thét mỗi khi em bước lại gần.", "Em xin anh… giúp em đi. Cho em được ngủ yên."], o: [
+      { t: "“Tôi sẽ giúp em. Tôi phải làm gì?”", g: "k", r: ["Mang bé Bông xuống bàn thờ dưới hầm, đặt cạnh ảnh em.", "Rồi gọi tên em — Linh — một lần thôi, thật khẽ. Để em biết đường mà đi."] },
+      { t: "“Nếu em đi, thứ kia có biến mất không?”", g: "d", r: ["Em không biết… em không dám hứa với anh.", "Nhưng nếu em đi được, nó sẽ không còn mặc áo em, không còn dùng tên em để dụ ai nữa."] },
+      { t: "“Tại sao tôi phải giúp một con ma?”", g: "f", r: ["Vì em cũng từng là một đứa trẻ… em cũng từng sợ bóng tối như anh bây giờ.", "Anh không cần thương em đâu. Chỉ xin anh… đừng để em ở đây mãi mãi."] }] },
+    { g: ["Nến sắp tắt rồi. Em chỉ giữ được anh thêm một chút nữa thôi.", "Trước khi đi… anh có muốn nói gì với em không?"], o: [
+      { t: "“Đi bình an nhé, Linh. Không ai bắt em ở lại nữa.”", g: "k", r: ["…Linh. Anh gọi đúng tên em rồi.", "Em thấy ấm quá… như hồi mẹ còn ôm em ngủ."] },
+      { t: "“Cho tôi biết cách thoát khỏi căn nhà này.”", g: "d", r: ["Chiếc đồng hồ không nói dối đâu, chỉ là nó nói ngược. Hãy nhìn nó bằng đôi mắt của tấm gương.", "Em chỉ biết đến thế… em xin lỗi."] },
+      { t: "“Tôi không hứa gì cả.”", g: "f", r: ["Vâng… em hiểu mà.", "Nhưng em vẫn sẽ chờ. Em quen chờ rồi."] }] }],
+  end: {
+    k: ["Linh mỉm cười. Lần đầu tiên, gương mặt trắng bệch ấy không còn đẫm nước mắt.", "“Cảm ơn anh… Em đi đây. Nhớ đưa bé Bông về với em nhé.”"],
+    d: ["Linh im lặng rất lâu. Ngọn nến chao nghiêng.", "“Anh vẫn chưa tin em… cũng phải thôi. Trang cuối nhật ký của em bị xé, nhưng vết bút vẫn còn hằn lại.”", "“Khi anh hiểu rồi… xin đừng bỏ em lại.”"],
+    f: ["Tiếng khóc của Linh vỡ thành tiếng thét.", "“Ai cũng như nhau… ai cũng bỏ em lại!”", "Cái bóng sau lưng cô bé lớn dần, phủ kín căn phòng. Nó đang cười."] }
+};
+SXL.forest = {
+  intro: ["Có tiếng đồng xu… Ai đó gọi ta sao? Bao nhiêu mùa lá rụng rồi mới có người gọi.", "Đừng chạy, người lạ ơi. Ta không làm gì người đâu. Ta chỉ… lạc đường lâu quá rồi."],
+  rounds: [
+    { g: ["Người muốn biết vì sao khu rừng này không cho ai ra, phải không?"], o: [
+      { t: "“Bà là ai? Sao lại ở trong rừng?”", g: "k", r: ["Ta là Thuận, người làng bên kia suối. Năm ấy mất mùa, cả làng đói lả.", "Họ bảo ta vào rừng hái nấm cho con ăn. Ta bế con theo… rồi trời tối, rồi không ai đến đón."] },
+      { t: "“Tại sao người vào rừng đều mất tích?”", g: "d", r: ["Vì ta gọi họ. Ta không cố ý đâu… ta chỉ gọi con ta.", "Đêm nào ta cũng ru, và những ai nghe tiếng ru đều tưởng mẹ mình đang gọi. Họ đi theo, rồi lạc mãi."] },
+      { t: "“Bà là thứ quái vật treo hình nhân rơm?”", g: "f", r: ["Hình nhân rơm… là ta làm. Mỗi con là một đứa trẻ ta không cứu được.", "Ta treo chúng lên cây để chúng không phải nằm dưới đất lạnh. Quái vật… ừ, có lẽ ta là thế thật."] }] },
+    { g: ["Con ta tên là Bống. Nó mới biết gọi mẹ.", "Đêm thứ ba trong rừng, nó thôi khóc. Ta tưởng nó ngủ… ta ôm nó suốt đến sáng."], o: [
+      { t: "“Tôi rất tiếc… bà đã làm hết sức rồi.”", g: "k", r: ["Hết sức… ta đã nhai lá cây cho nó, đã lấy áo mình quấn nó.", "Vậy mà nó vẫn lạnh dần trong tay ta. Người ơi, có người mẹ nào sống nổi sau đêm ấy không?"] },
+      { t: "“Ai đã bảo bà vào rừng?”", g: "d", r: ["Trưởng làng. Ông ta nhận một bao gạo để đổi lấy hai mẹ con ta — bớt hai cái miệng ăn.", "Cả làng biết. Không ai nói gì. Họ đói quá, và ta là người không có chồng che chở."] },
+      { t: "“Vậy là bà để con mình chết.”", g: "f", r: ["…Phải. Ta để nó chết. Người nói đúng.", "Ta đã tự nói câu ấy với mình hàng ngàn đêm. Nghe từ miệng người khác… còn đau hơn."] }] },
+    { g: ["Ta đã chôn Bống dưới một gốc đa, quấn trong tấm tã vải gai.", "Rồi ta quên mất là gốc nào. Rừng đổi mỗi đêm, cây nào cũng giống cây nào."], o: [
+      { t: "“Tôi sẽ giúp bà tìm lại gốc đa ấy.”", g: "k", r: ["Người… thật sao? Đã lâu lắm rồi không ai muốn giúp ta.", "Gốc đa ấy có ba cái rễ trồi lên như ba bàn tay. Ta nhớ mỗi thế thôi."] },
+      { t: "“Nếu tìm được, chuyện gì sẽ xảy ra?”", g: "d", r: ["Ta sẽ được nằm cạnh con. Ta sẽ thôi ru, thôi gọi.", "Và khu rừng sẽ để người đi, vì không còn ai giữ chân người lại nữa."] },
+      { t: "“Đó không phải việc của tôi.”", g: "f", r: ["Ừ… không phải việc của ai cả. Năm ấy cũng thế.", "Cả làng đều nói: không phải việc của tôi."] }] },
+    { g: ["Người ơi… ta mệt rồi.", "Ta không muốn ru ai nữa. Mỗi người ta dụ vào rừng là một đứa con của ai đó.", "Xin người… cho ta được đi. Cho ta được nằm xuống cạnh con ta."], o: [
+      { t: "“Tôi hứa. Bà sẽ được về với Bống.”", g: "k", r: ["Bống ơi… mẹ sắp được gặp con rồi.", "Người tốt quá. Ta sẽ bảo rừng mở lối cho người."] },
+      { t: "“Bà có biết đường ra khỏi rừng không?”", g: "d", r: ["Đi ngược tiếng ru của ta. Nơi nào im lặng nhất, nơi ấy là bìa rừng.", "Nhưng đừng đi một mình… rừng không thích kẻ đi một mình."] },
+      { t: "“Bà đã giết bao nhiêu người rồi?”", g: "f", r: ["…Ta không đếm. Ta không dám đếm.", "Mỗi hình nhân rơm trên cây… người tự đếm đi."] }] },
+    { g: ["Nến lụi rồi. Trước khi ta lại lạc vào bóng tối, người có muốn nói gì không?"], o: [
+      { t: "“Ngủ yên nhé, bà Thuận.”", g: "k", r: ["Tên ta… có người gọi tên ta.", "Cảm ơn người. Ta nghe thấy tiếng Bống cười rồi."] },
+      { t: "“Ai là kẻ cắm trại trong rừng?”", g: "d", r: ["Hắn đến sau ta. Hắn không lạc — hắn săn những kẻ lạc.", "Hắn không phải là ma. Đó mới là điều đáng sợ."] },
+      { t: "“Tôi không tin một con ma.”", g: "f", r: ["Ta cũng chẳng tin người sống nữa.", "Vậy ta với người hòa nhau."] }] }],
+  end: {
+    k: ["Tiếng ru dịu dần thành một tiếng thở dài rất nhẹ.", "“Đi đi, người tốt. Rừng sẽ không giữ người nữa đâu.”"],
+    d: ["Thuận chỉ tay vào bóng tối, nơi có một gốc đa ba rễ.", "“Dưới đó có tấm tã gai. Người đào lên, hay để yên… tùy người.”"],
+    f: ["Tiếng ru biến thành tiếng khóc the thé.", "Từng hình nhân rơm trên cây đồng loạt quay mặt về phía người."] }
+};
+SXL.castle = {
+  intro: ["Ai… ai gõ lên tường của ta? Tiếng đồng xu rơi trên đá, ta nghe rõ lắm.", "Đã ba trăm năm ta không thấy ánh nến. Đừng đi vội, ta xin ngươi."],
+  rounds: [
+    { g: ["Ngươi muốn biết vì sao lâu đài này không bao giờ ngủ, phải không?"], o: [
+      { t: "“Nàng là ai?”", g: "k", r: ["Ta là Elara, con gái út của nhà vua. Năm ta bảy tuổi, cha bảo ta chơi trốn tìm trong bức tường mới xây.", "Ta trốn giỏi lắm. Giỏi đến nỗi… không ai tìm thấy ta nữa."] },
+      { t: "“Tại sao lâu đài này bị nguyền?”", g: "d", r: ["Vì nó được xây bằng một lời hứa. Pháp sư bảo: muốn tường đứng vững nghìn năm, phải chôn một đứa trẻ trong móng.", "Cha ta đã nghe theo. Ông muốn ngai vàng của mình vững hơn tình thương."] },
+      { t: "“Nàng là ác linh của nơi này?”", g: "f", r: ["Ác linh… ừ, người ta gọi ta thế.", "Nhưng ngươi có biết một đứa trẻ bị xây kín trong tường thì gào gì không? Nó gọi cha. Chỉ gọi cha thôi."] }] },
+    { g: ["Ta nhìn thấy cha qua kẽ hở của viên gạch cuối.", "Ông khóc. Ông khóc nhiều lắm… rồi ông vẫn đặt viên gạch ấy vào."], o: [
+      { t: "“Nàng có hận ông ấy không?”", g: "k", r: ["Ta từng hận. Ba trăm năm đủ để hận cạn rồi.", "Giờ ta chỉ nhớ bàn tay ông vuốt tóc ta trước khi ta bước vào tường. Bàn tay ấy run lắm."] },
+      { t: "“Còn ai khác biết chuyện này không?”", g: "d", r: ["Lão quản gia. Lão là người trộn vữa.", "Lão sống thêm bốn mươi năm, đêm nào cũng xuống hầm nói chuyện với bức tường. Giờ lão vẫn còn đi tuần ở đó."] },
+      { t: "“Đó là chuyện của ba trăm năm trước.”", g: "f", r: ["Với ngươi thì là ba trăm năm.", "Với ta thì vẫn là đêm ấy. Mỗi đêm vẫn là đêm ấy."] }] },
+    { g: ["Ta lạnh lắm. Đá thì không bao giờ ấm.", "Mẹ ta đã đeo cho ta một chiếc vòng bạc khắc chữ E. Nó rơi vào khe tường phía nam, ta với mãi không tới."], o: [
+      { t: "“Tôi sẽ tìm chiếc vòng cho nàng.”", g: "k", r: ["Ngươi… sẽ làm thế vì ta sao?", "Nếu chiếc vòng được đặt lên lăng mẹ ta, có lẽ mẹ sẽ biết ta vẫn còn đây, và đến đón ta."] },
+      { t: "“Chiếc vòng ấy có ý nghĩa gì?”", g: "d", r: ["Đó là thứ duy nhất chứng minh ta từng tồn tại. Sử sách ghi rằng công chúa út chết vì sốt.", "Không có mộ, không có tên. Chỉ có chiếc vòng ấy."] },
+      { t: "“Một chiếc vòng chẳng thay đổi được gì.”", g: "f", r: ["Có lẽ vậy.", "Nhưng ngươi chưa từng bị cả thế gian quên mất, nên ngươi không hiểu."] }] },
+    { g: ["Ta không muốn giữ lâu đài này đứng nữa.", "Mỗi viên đá ở đây đè lên ngực ta. Mỗi người chết ở đây, ta đều phải nghe tiếng họ.", "Xin ngươi… hãy để ta được ra khỏi bức tường. Dù chỉ là linh hồn."], o: [
+      { t: "“Tôi sẽ giải thoát nàng.”", g: "k", r: ["Ngươi là người đầu tiên nói câu ấy.", "Hãy nhớ tên ta: Elara. Khi ngươi gọi tên ta bên lăng mẹ, ta sẽ đi."] },
+      { t: "“Nếu nàng đi, lâu đài có sụp không?”", g: "d", r: ["Ta không biết. Có lẽ có. Có lẽ đá chỉ là đá.", "Nhưng nếu phải chọn giữa lâu đài và ta… xin ngươi, lần này hãy chọn một đứa trẻ."] },
+      { t: "“Lâu đài này đáng giá hơn một linh hồn.”", g: "f", r: ["Cha ta cũng đã nghĩ y như ngươi.", "Ngươi giống ông ấy lắm."] }] },
+    { g: ["Nến tàn rồi. Bóng tối trong tường lại gọi ta về.", "Ngươi còn điều gì muốn nói với ta không?"], o: [
+      { t: "“Ngủ ngoan nhé, công chúa Elara.”", g: "k", r: ["Ngủ ngoan… cha cũng từng nói thế.", "Nhưng lần này, ta tin."] },
+      { t: "“Lối ra khỏi lâu đài ở đâu?”", g: "d", r: ["Cổng chính chỉ mở cho kẻ không còn bị nguyền đuổi theo.", "Hãy đi qua nơi vữa mới nhất. Ở đó tường mỏng nhất."] },
+      { t: "“Hãy để tôi yên.”", g: "f", r: ["Được thôi.", "Nhưng tường thì không để ai yên đâu."] }] }],
+  end: {
+    k: ["Bức tường đá bỗng ấm lên dưới tay người, như có ai vừa tựa má vào.", "“Cảm ơn ngươi… lần này ta sẽ để người khác tìm thấy mình.”"],
+    d: ["Trong khe tường phía nam, một chiếc vòng bạc lóe lên rồi tắt.", "“Nó ở đó. Nó vẫn luôn ở đó.”"],
+    f: ["Vữa trên tường rỉ ra thứ nước đỏ sẫm.", "Khắp lâu đài, từng cánh cửa đồng loạt đóng sầm lại."] }
+};
+SXL.cemetery = {
+  intro: ["Ai đó… ai đó cúng tiền cho lão sao? Lâu lắm rồi chẳng ai đốt nén nhang nào cho lão.", "Cậu đừng sợ. Lão chỉ là lão Tư đào mộ. Lão chưa từng hại ai… à không, lão từng hại một người."],
+  rounds: [
+    { g: ["Cậu muốn hỏi lão chuyện gì?"], o: [
+      { t: "“Ông là ai?”", g: "k", r: ["Lão Tư. Ba mươi năm cầm cuốc ở nghĩa địa này.", "Lão biết tên từng người nằm dưới đất. Chỉ trừ một người… lão không dám nhớ tên."] },
+      { t: "“Sao nghĩa trang này không yên?”", g: "d", r: ["Vì có một người được chôn khi chưa chết.", "Người chết thì nằm yên. Người sống bị chôn thì… không bao giờ thôi gõ."] },
+      { t: "“Ông là kẻ giết người phải không?”", g: "f", r: ["…Phải. Cậu gọi đúng tên lão rồi.", "Lão không cầm dao, không cầm súng. Lão chỉ cầm cái xẻng, và nghe lời."] }] },
+    { g: ["Bà ấy tên Hoa. Người ta khiêng bà đến lúc trời nhá nhem, có giấy tử của bác sĩ.", "Lúc lão lấp đến xẻng thứ mười, lão nghe tiếng gõ nắp quan. Lão tưởng là rễ cây…"], o: [
+      { t: "“Ông không biết, đó đâu phải lỗi ông.”", g: "k", r: ["Lão biết chứ. Lão biết ngay từ tiếng gõ thứ hai.", "Nhưng trời tối, bác sĩ đứng đó, chủ đất đứng đó… lão sợ. Lão cứ lấp. Cậu ơi, lão cứ lấp…"] },
+      { t: "“Ai đã ký giấy tử cho bà ấy?”", g: "d", r: ["Bác sĩ Lê. Ông ta ăn chung mâm với chủ đất.", "Bà Hoa là người thừa kế mảnh đất này. Chết rồi thì không ai tranh nữa."] },
+      { t: "“Ông đáng bị nguyền rủa.”", g: "f", r: ["Lão đã bị rồi, cậu ạ.", "Ba mươi năm, đêm nào lão cũng nghe tiếng gõ ấy. Ngay cả lúc lão chết, tiếng gõ vẫn theo lão xuống đây."] }] },
+    { g: ["Bà Hoa vẫn chưa đi. Đêm nào bà cũng cào nắp quan, gọi tên lão.", "Lão ngồi bên mộ bà mỗi đêm, nghe từng tiếng. Lão không dám đi đâu cả."], o: [
+      { t: "“Ông có muốn xin lỗi bà ấy không?”", g: "k", r: ["Muốn lắm… nhưng ma thì không mở được nắp quan.", "Cần một người sống mở ra, nói với bà rằng có người đã nhớ tên bà."] },
+      { t: "“Mộ bà ấy ở đâu?”", g: "d", r: ["Hàng thứ ba, tấm bia không tên.", "Lão đã khắc tên bà dưới đáy nắp, để ít ra… chính bà biết mình là ai."] },
+      { t: "“Tôi không muốn dính vào chuyện này.”", g: "f", r: ["Cả làng cũng nói vậy hồi ấy.", "Chẳng ai muốn dính vào chuyện của người chết."] }] },
+    { g: ["Cậu ơi… lão già rồi, chết rồi, mà vẫn không được nghỉ.", "Lão không xin được tha thứ đâu. Lão chỉ xin một điều thôi.", "Hãy để bà Hoa được ra khỏi cái hộp ấy. Rồi lão sẽ tự xuống chỗ của lão."], o: [
+      { t: "“Tôi sẽ giúp cả hai người được yên.”", g: "k", r: ["Cả hai… cậu tính cả lão sao?", "Lão không đáng. Nhưng lão cảm ơn cậu."] },
+      { t: "“Nếu bà ấy ra, bà có tha cho ông không?”", g: "d", r: ["Lão không biết. Có khi bà kéo lão theo.", "Nhưng thà thế còn hơn ngồi đây nghe tiếng gõ mãi mãi."] },
+      { t: "“Ông tự gây ra thì tự chịu.”", g: "f", r: ["Lão đang chịu đây.", "Còn bà Hoa thì gây ra gì đâu, cậu?"] }] },
+    { g: ["Nhang tàn rồi. Lão phải về chỗ của lão thôi.", "Cậu còn muốn hỏi lão gì nữa không?"], o: [
+      { t: "“Ông Tư, ông đi thanh thản nhé.”", g: "k", r: ["Thanh thản… ba mươi năm rồi lão mới nghe hai chữ ấy.", "Lão đặt cái xẻng xuống đây. Lão không cầm nó nữa."] },
+      { t: "“Lối ra khỏi nghĩa trang ở đâu?”", g: "d", r: ["Cổng sau, chỗ cây sung già.", "Đi nhanh, đừng ngoái lại. Ở đây có những kẻ không thích người sống ra về."] },
+      { t: "“Tôi không tha thứ cho ông.”", g: "f", r: ["Không ai tha cả.", "Lão quen rồi."] }] }],
+  end: {
+    k: ["Bóng lão Tư tan vào sương. Chiếc xẻng nằm lại trên nấm mộ.", "Lần đầu tiên sau ba mươi năm, tiếng gõ dưới đất ngừng hẳn."],
+    d: ["Lão Tư chỉ về phía hàng mộ thứ ba.", "“Tấm bia không tên. Đáy nắp có khắc chữ HOA. Cậu đi đi.”"],
+    f: ["Đất dưới chân rung lên từng hồi.", "Một bàn tay xương xẩu thò lên khỏi nấm mồ, cào vào không khí."] }
+};
+SXL.factory = {
+  intro: ["Ca đêm… ca đêm vẫn chưa hết giờ sao? Ai vừa bỏ đồng xu chấm công vào máy?", "Em ơi, đừng chạy. Chị không đánh em đâu. Chị chỉ muốn được tan ca… chị chờ lâu lắm rồi."],
+  rounds: [
+    { g: ["Em muốn hỏi chị điều gì?"], o: [
+      { t: "“Chị là ai?”", g: "k", r: ["Chị là Hạnh, tổ trưởng chuyền ba. Đêm ấy chị điểm danh đủ bốn mươi người vào ca.", "Bốn mươi người. Chị nhớ tên từng đứa. Đứa nhỏ nhất mới mười sáu tuổi, khai man tuổi để được đi làm."] },
+      { t: "“Đêm ấy đã xảy ra chuyện gì?”", g: "d", r: ["Lửa bén từ kho hóa chất. Khói đen tràn vào xưởng nhanh lắm.", "Bọn chị chạy ra cửa thoát hiểm… cửa bị xích. Ông chủ sợ công nhân lấy trộm vải."] },
+      { t: "“Chị là thứ đang săn chúng tôi?”", g: "f", r: ["Không… thứ săn em là gã đồ tể ở xưởng dưới. Hắn không phải người của bọn chị.", "Chị chỉ đi tuần. Chị đi tìm cái chìa khóa mở xích. Ba mươi năm rồi vẫn chưa tìm thấy."] }] },
+    { g: ["Chị đập cửa đến gãy cả móng tay. Sau lưng chị, ba mươi chín đứa đang ho, đang khóc, đang gọi mẹ.", "Chị là tổ trưởng mà em. Chị phải đưa được tụi nó ra. Chị đã hứa với mẹ con bé Lụa…"], o: [
+      { t: "“Chị đã cố hết sức rồi.”", g: "k", r: ["Hết sức… em có biết hết sức là thế nào không? Là khi tay chị đã cháy mà vẫn không buông nắm đấm cửa.", "Vậy mà vẫn không đủ. Không ai ra được cả."] },
+      { t: "“Ông chủ sau đó thế nào?”", g: "d", r: ["Ông ta sống. Giàu lên. Xây xưởng mới, đẹp lắm, đủ cửa thoát hiểm.", "Hồ sơ ghi đêm ấy chỉ có ba mươi sáu người. Bốn đứa bị xóa tên, như chưa từng tồn tại."] },
+      { t: "“Sao chị không phá cửa sổ mà ra?”", g: "f", r: ["Cửa sổ có song sắt. Em nghĩ chị chưa thử sao?", "Đừng hỏi chị câu ấy nữa. Chị tự hỏi mình ba mươi năm rồi."] }] },
+    { g: ["Bốn đứa bị xóa tên ấy… gia đình tụi nó chưa từng được báo tin.", "Mẹ con bé Lụa vẫn nghĩ con mình bỏ nhà theo trai. Bà chửi nó suốt đến lúc chết."], o: [
+      { t: "“Tôi sẽ nói cho mọi người biết sự thật.”", g: "k", r: ["Em… sẽ làm thế sao?", "Sổ chấm công gốc vẫn ở phòng bảo vệ, cháy sém nhưng còn đọc được. Bốn cái tên ở trang cuối."] },
+      { t: "“Bốn người đó tên gì?”", g: "d", r: ["Lụa, Thắm, Hòa, và thằng Tí. Thằng Tí làm bốc vác, hay hát vọng cổ lúc nghỉ trưa.", "Em nhớ giùm chị nhé. Chừng nào còn người nhớ, tụi nó còn chưa mất hẳn."] },
+      { t: "“Chuyện cũ rồi, ai còn quan tâm.”", g: "f", r: ["Ừ. Ai còn quan tâm.", "Ông chủ cũng nói y vậy khi báo chí hỏi."] }] },
+    { g: ["Em ơi… chị mỏi lắm. Ba mươi năm không được tan ca.", "Tụi nhỏ vẫn đứng sau lưng chị, vẫn chờ chị mở cửa. Chị không dám đi trước tụi nó.", "Xin em… giúp chị mở cái cửa ấy. Để tụi chị được về nhà."], o: [
+      { t: "“Tôi sẽ mở cửa cho tất cả.”", g: "k", r: ["Tất cả… cả bốn mươi đứa.", "Chị sẽ điểm danh lần cuối. Rồi chị sẽ là người ra sau cùng."] },
+      { t: "“Chìa khóa số 7 ở đâu?”", g: "d", r: ["Treo trong phòng bảo vệ. Chưa từng được trao cho ai.", "Lửa không thiêu được nó. Chỉ có lòng người là thiêu được thôi."] },
+      { t: "“Đó là việc của người sống, không phải tôi.”", g: "f", r: ["Em đang sống mà.", "Hay em cũng muốn đứng trong hàng này với tụi chị?"] }] },
+    { g: ["Đèn chấm công sắp tắt rồi. Chị phải về chuyền đây.", "Trước khi chị đi, em còn muốn nói gì không?"], o: [
+      { t: "“Chị Hạnh, chị tan ca được rồi.”", g: "k", r: ["Tan ca… ừ. Tan ca rồi.", "Cảm ơn em. Tụi nhỏ đang cười kìa."] },
+      { t: "“Gã đồ tể là ai?”", g: "d", r: ["Hắn là người ông chủ thuê để canh xưởng, canh luôn cả bọn chị.", "Hắn khóa xích đêm ấy. Giờ hắn vẫn khóa, khóa cả em."] },
+      { t: "“Chị cứ ở đây mà làm tiếp đi.”", g: "f", r: ["Ừ… làm tiếp.", "Máy chưa tắt thì người chưa được nghỉ."] }] }],
+  end: {
+    k: ["Chị Hạnh bấm nút tắt máy cuối cùng. Cả nhà máy chìm vào một sự im lặng nhẹ nhõm.", "“Cả chuyền… tan ca!” Bốn mươi cái bóng nối nhau đi về phía cổng."],
+    d: ["Chị đặt lên bàn quyển sổ chấm công cháy sém.", "Con số bốn mươi bị tẩy, viết đè thành ba mươi sáu."],
+    f: ["Còi báo động rú lên. Mọi cỗ máy chạy ngược, nhả hơi nóng về phía người.", "Từ xưởng dưới vọng lên tiếng xích sắt kéo lê."] }
+};
+SXL.hospital = {
+  intro: ["Có ai ở đó không ạ? Có phải chị y tá mang kẹo đến không?", "Em ngoan lắm. Em không khóc nữa đâu. Xin đừng tiêm em nữa…"],
+  rounds: [
+    { g: ["Cô chú hỏi gì em cũng trả lời. Em không nói dối đâu."], o: [
+      { t: "“Em tên là gì?”", g: "k", r: ["Ở đây người ta gọi em là số 07. Em không nhớ tên thật nữa.", "Hồi nhỏ mẹ hay gọi em bằng một cái tên… nghe như tiếng chim. Em nhớ mỗi thế thôi."] },
+      { t: "“Ở đây người ta làm gì em?”", g: "d", r: ["Mỗi sáng họ tiêm cho em một thứ nước xanh, rồi đếm xem em thở được bao lâu.", "Họ không đánh em. Họ chỉ ghi chép. Ghi chép mãi, ghi chép mãi."] },
+      { t: "“Em là con quái vật ở hành lang?”", g: "f", r: ["Em… em không phải quái vật. Em chỉ đi tìm đường về phòng.", "Họ bảo người như em không có phòng. Chỉ có số."] }] },
+    { g: ["Trước em còn có sáu bạn nữa. Số 01 đến số 06.", "Các bạn ấy được đưa xuống tầng hầm rồi không lên nữa. Em nghe thấy các bạn ấy gọi em trong tường."], o: [
+      { t: "“Chắc em sợ lắm.”", g: "k", r: ["Sợ lắm. Đêm nào em cũng úp mặt vào gối cho khỏi nghe.", "Nhưng các bạn ấy cứ gọi: “Bảy ơi, xuống chơi với tụi mình đi.”"] },
+      { t: "“Ai là người đứng đầu nơi này?”", g: "d", r: ["Bác sĩ Khải. Bác có đôi tay run, và đôi mắt lúc nào cũng buồn.", "Bác hay xoa đầu em, nói xin lỗi. Rồi bác lại tiêm."] },
+      { t: "“Đó không phải chuyện của tôi.”", g: "f", r: ["Ai cũng nói thế. Chị y tá cũng thế, chú bảo vệ cũng thế.", "Nên em mới ở đây một mình."] }] },
+    { g: ["Chị y tá Nguyệt thương em lắm. Chị lén cho em kẹo, kể chuyện bầu trời cho em nghe.", "Rồi một hôm chị không đến nữa. Người ta bảo chị nghỉ việc. Em không tin."], o: [
+      { t: "“Có lẽ chị ấy đã cố cứu em.”", g: "k", r: ["Thật không ạ? Em cũng nghĩ vậy.", "Chị ấy giấu cái thẻ từ trong tủ đông số 3, gói trong khăn trắng. Chị bảo: “Khi nào lớn, em tự mở cửa mà đi.”"] },
+      { t: "“Chuyện gì đã xảy ra với chị ấy?”", g: "d", r: ["Em không biết… nhưng đêm chị biến mất, lò thiêu ở tầng hầm cháy suốt đêm.", "Em ngửi thấy mùi tóc cháy. Em không muốn nghĩ nữa."] },
+      { t: "“Đừng mong ai đến cứu em.”", g: "f", r: ["Em biết mà.", "Em đã thôi mong từ lâu rồi. Em chỉ mong được ngủ."] }] },
+    { g: ["Cô chú ơi… em mệt quá.", "Em không muốn đi tìm phòng nữa. Em không muốn nghe các bạn gọi trong tường nữa.", "Cô chú giúp em được ra ngoài, nhìn bầu trời một lần thôi, có được không ạ?"], o: [
+      { t: "“Được. Tôi sẽ đưa em ra ngoài.”", g: "k", r: ["Thật hả? Bầu trời có màu gì hả cô chú?", "Chị Nguyệt bảo màu xanh, nhưng em chưa thấy bao giờ."] },
+      { t: "“Làm sao để em được siêu thoát?”", g: "d", r: ["Em nghĩ… phải có người gọi đúng tên em. Tên thật, không phải số.", "Hồ sơ của em nằm trong phòng viện trưởng. Trang đầu có tên mẹ em đặt."] },
+      { t: "“Em ở đây thì cứ ở đây đi.”", g: "f", r: ["Dạ…", "Em sẽ ngoan. Em sẽ ở yên đây."] }] },
+    { g: ["Đèn sắp tắt rồi. Em lại phải về giường số 7.", "Cô chú còn muốn nói gì với em không?"], o: [
+      { t: "“Ngủ ngoan nhé. Không ai tiêm em nữa đâu.”", g: "k", r: ["Thật hả…", "Vậy em ngủ đây. Cô chú nhớ chào bầu trời giùm em."] },
+      { t: "“Thẻ từ nằm chính xác ở đâu?”", g: "d", r: ["Tủ đông số 3, phòng lạnh. Dưới đáy, gói trong khăn trắng.", "Đừng nói với bác sĩ tay run nhé."] },
+      { t: "“Tôi không quay lại đâu.”", g: "f", r: ["Dạ. Em biết.", "Không ai quay lại cả."] }] }],
+  end: {
+    k: ["Số 07 ngả đầu vào một bàn tay vô hình rồi ngủ thiếp.", "Tiếng máy đo nhịp tim lặng dần, chậm dần… rồi tắt hẳn, thật êm."],
+    d: ["Em chỉ tay vào chiếc tủ đông xa xa.", "“Ở đó. Chị Nguyệt bảo khi nào lớn thì mở. Giờ em không lớn được nữa rồi.”"],
+    f: ["Mọi chiếc máy đo nhịp tim đồng loạt kêu một tiếng dài.", "Trong tường, sáu giọng trẻ con cùng gọi: “Bảy ơi…”"] }
+};
+SXL.school = {
+  intro: ["Các em… các em ngồi xuống đi. Cô điểm danh.", "Ai vừa gọi cô? Đồng xu quỹ lớp… em nào còn giữ đồng xu quỹ lớp vậy?"],
+  rounds: [
+    { g: ["Em muốn hỏi cô điều gì?"], o: [
+      { t: "“Cô là ai?”", g: "k", r: ["Cô là cô Thu, chủ nhiệm lớp 9A3.", "Cô quay lại trường vì lớp còn thiếu hai em. Cô điểm danh mãi mà hai em ấy không trả lời."] },
+      { t: "“Ngôi trường này đã xảy ra chuyện gì?”", g: "d", r: ["Đêm ấy có một buổi sinh hoạt lớp lúc mười giờ. Cô không biết ai đã xếp lịch ấy.", "Lửa bắt từ phòng thực hành. Ban giám hiệu bảo học sinh ra hết rồi. Cô tin. Cô đã tin."] },
+      { t: "“Cô là kẻ đã giết học sinh?”", g: "f", r: ["Cô… cô không giết ai. Nhưng cô đã khóa cửa lớp.", "Cô khóa để các em không chạy lung tung. Cô chỉ định đi xuống một chút thôi…"] }] },
+    { g: ["Lúc cô quay lại, hành lang đã ngập khói.", "Cô nghe tiếng hai em đập cửa. Chìa khóa trong túi cô… cô run quá, đánh rơi mất."], o: [
+      { t: "“Đó là tai nạn, cô không có lỗi.”", g: "k", r: ["Em tốt quá… nhưng cô là người khóa cửa.", "Cô quỳ xuống tìm chiếc chìa khóa trong khói. Cô tìm thấy nó… khi mọi thứ đã im lặng."] },
+      { t: "“Ai đã xếp buổi sinh hoạt lúc mười giờ?”", g: "d", r: ["Sổ đầu bài ghi bằng mực mới, nét chữ không phải của cô.", "Có người muốn hai em ấy ở lại trường đêm đó. Vì hai em biết một chuyện không nên biết."] },
+      { t: "“Cô là giáo viên mà không bảo vệ được học sinh.”", g: "f", r: ["Phải. Cô không bảo vệ được.", "Em nói câu ấy y như mẹ của Bảo Anh. Bà ấy tát cô ở đám tang. Cô không né."] }] },
+    { g: ["Bảo Anh và Tuấn. Hai đứa ngồi bàn cuối, lúc nào cũng thì thầm.", "Hôm trước đó, Bảo Anh hỏi cô: “Nếu biết một chuyện sai mà cả trường im lặng thì có nên nói không ạ?” Cô đã bảo em: thôi, kệ đi."], o: [
+      { t: "“Cô không thể biết chuyện gì sẽ xảy ra.”", g: "k", r: ["Cô biết chứ. Cô chỉ không dám biết.", "Cô dạy các em im lặng khi sợ. Đó là bài học tệ nhất cô từng dạy."] },
+      { t: "“Hai em ấy đã biết chuyện gì?”", g: "d", r: ["Chuyện tiền quỹ xây trường. Hiệu trưởng ăn chặn, làm hồ sơ giả.", "Bảo Anh thấy sổ sách. Tuấn chụp ảnh lại. Rồi có buổi sinh hoạt lúc mười giờ."] },
+      { t: "“Vậy cô cũng có tội như họ.”", g: "f", r: ["Cô biết.", "Cô chưa từng xin ai tha thứ. Cô chỉ xin được điểm danh lần cuối."] }] },
+    { g: ["Em ơi… cô mỏi lắm. Tiếng chuông cứ reo mãi mà không ai tan học.", "Bảo Anh và Tuấn vẫn ngồi bàn cuối, vẫn chờ cô mở cửa.", "Cô xin em… giúp cô cho các em ấy được về nhà. Rồi cô cũng sẽ đi."], o: [
+      { t: "“Tôi sẽ giúp cô đưa các em về.”", g: "k", r: ["Cảm ơn em… cô không biết nói gì hơn.", "Hãy lên phòng truyền thanh ở tầng ba. Bấm chuông tan học cho cô."] },
+      { t: "“Bằng chứng về hiệu trưởng còn không?”", g: "d", r: ["Còn. Kẹp trong sổ đầu bài ở phòng hiệu trưởng.", "Nếu em đưa nó ra, có lẽ mẹ Bảo Anh sẽ biết con mình không bỏ nhà đi."] },
+      { t: "“Cô tự đi mà mở cửa.”", g: "f", r: ["Cô không mở được. Tay cô không còn cầm được gì nữa.", "Nếu được, cô đã mở từ mười năm trước rồi."] }] },
+    { g: ["Phấn trên bảng mờ rồi. Cô phải về lớp.", "Em còn muốn nói gì với cô không?"], o: [
+      { t: "“Cô Thu, cả lớp đã đủ rồi. Cô nghỉ đi.”", g: "k", r: ["Đủ rồi… cả lớp đủ rồi.", "Cảm ơn em. Cô cho em điểm mười."] },
+      { t: "“Phòng truyền thanh ở đâu ạ?”", g: "d", r: ["Tầng ba, cuối hành lang. Nút “tan học” vẫn còn sáng đèn.", "Đi nhẹ thôi em. Ở đó có thứ không muốn chuông reo."] },
+      { t: "“Tôi không phải học trò của cô.”", g: "f", r: ["Không. Em không phải.", "Học trò của cô không ai còn đứng đây cả."] }] }],
+  end: {
+    k: ["Tiếng chuông tan học vang lên, trong trẻo như một buổi chiều bình thường.", "Cô Thu cúi đầu chào lớp rồi tan đi trong bụi phấn."],
+    d: ["Cô đặt cuốn sổ đầu bài lên bàn, mở đúng trang có tiết học lúc mười giờ.", "“Nét chữ này không phải của cô. Em hãy tìm xem nó của ai.”"],
+    f: ["Cô gõ thước lên bảng, từng tiếng một.", "Khắp trường, mọi cánh cửa lớp đồng loạt đóng sập."] }
+};
+</script>
+<script>
+// ===== js/68-di-dong.js =====
+// =====================================================================
+//  68. BẢN 103: CHƠI TRÊN ĐIỆN THOẠI / iPAD
+//  - Màn hình nhỏ: menu, chọn map, cài đặt tự xếp lại và cuộn được.
+//  - Máy cảm ứng: cần điều khiển ảo (trái: đi; phải: vuốt để nhìn) + nút bấm.
+//  Các nút chỉ "bấm phím giả" (E, F, G, Q, C, Space, Tab, M, H, N, P) nên mọi chức năng game giữ nguyên.
+//  Máy tính có chuột/bàn phím: không có gì thay đổi.
+// =====================================================================
+(() => {
+  // PRIMARY: máy mà cảm ứng là cách điều khiển chính (điện thoại, iPad, máy tính bảng).
+  // HAS: có màn cảm ứng (kể cả laptop cảm ứng / Surface có chuột-bàn phím) → bật/tắt theo thao tác cuối cùng.
+  const PRIMARY = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches || (/iPad|iPhone|Android/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const HAS = PRIMARY || navigator.maxTouchPoints > 0 || "ontouchstart" in window;
+  const root = document.documentElement;
+  let TOUCH = PRIMARY; Object.defineProperty(window, "TOUCH", { get: () => TOUCH });
+  const setMode = on => { if (on === TOUCH) return; TOUCH = on; root.classList.toggle("touch", on); };
+  if (TOUCH) root.classList.add("touch");
+
+  // ---------- 1. Bố cục cho màn hình nhỏ (cả máy tính cửa sổ hẹp) ----------
+  const st = document.createElement("style");
+  st.textContent = `
+  @media (max-width: 900px), (max-height: 520px) {
+    html .scr:not(.hidden) { overflow-y: auto !important; justify-content: flex-start !important; padding: max(4vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) 96px max(5vw, env(safe-area-inset-left)) !important; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+    html #menu.scr:not(.hidden) { justify-content: center !important; }
+    html body .scr .logo, html body #menu .logo.blood { font-size: clamp(24px, min(6.6vw, 11vh), 64px) !important; letter-spacing: 0 !important; white-space: normal !important; word-break: keep-all; }
+    html .mnav a { font-size: clamp(20px, 5.2vw, 30px) !important; }
+    html #mapSel:not(.hidden) { display: block !important; height: 100% !important; }
+    html #mapSel .hdr { text-align: center !important; margin-bottom: 12px; }
+    html #mapCards.tiles { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(118px, 28vw), 1fr)) !important; gap: 10px !important; width: 100% !important; }
+    html #mapCards.tiles a { width: auto !important; }
+    html #mapSel .info { position: static !important; width: auto !important; max-height: none !important; overflow: visible !important; margin-top: 14px; }
+    html .sbar { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; padding: 10px max(5vw, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) !important; background: linear-gradient(transparent, rgba(0,0,0,.88) 40%) !important; z-index: 5; }
+    html #setList, html #howto .keys, html #recBox { max-height: none !important; width: auto !important; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    html #mapSel .info { font-size: 14px; }
+  }
+  /* cảm ứng */
+  html.touch, html.touch body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html.touch #c { touch-action: none; }
+  html.touch #lockHint, html.touch #taskHint { display: none !important; }
+  #tc { position: fixed; inset: 0; z-index: 25; pointer-events: none; display: none; font-family: var(--body), "Lora", "Segoe UI", sans-serif; }
+  html.touch.tcOn #tc { display: block; }
+  #tc .zone { position: absolute; top: 0; bottom: 0; pointer-events: auto; touch-action: none; }
+  #tc .zl { left: 0; width: 42%; } #tc .zr { right: 0; width: 58%; }
+  #tc .stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); background: rgba(0,0,0,.25); display: none; }
+  #tc .knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(230,220,210,.45); }
+  #tc .stick.ghost { display: block; opacity: .35; left: min(30vw, 300px); top: calc(100% - 100px - env(safe-area-inset-bottom)); }
+  #tc .tcb { position: absolute; pointer-events: auto; touch-action: none; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 12px; line-height: 1.05; color: #efe6de; background: rgba(20,6,6,.55); border: 2px solid rgba(220,190,170,.35); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  #tc .tcb.on { background: rgba(150,20,14,.75); border-color: #ffb09a; }
+  #tc .tcb.tcbig { width: 76px; height: 76px; font-size: 15px; font-weight: 700; }
+  #tc .tcb.tcsm { width: 46px; height: 46px; border-radius: 12px; font-size: 11px; }
+  #rot { position: fixed; inset: 0; z-index: 200; background: #000; color: #e8dcd0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; font-family: var(--body), "Lora", serif; font-size: 18px; padding: 20px; }
+  #rot .ph { width: 46px; height: 76px; border: 3px solid #c9302a; border-radius: 9px; animation: rotph 1.8s ease-in-out infinite; }
+  @keyframes rotph { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) { html.touch.inGame #rot { display: flex; } }
+  html.touch #cine .cskip, html.touch #story .sk { font-size: 0 !important; }
+  html.touch #cine .cskip::after { content: "Chạm: cảnh tiếp · Giữ 1 giây: bỏ qua"; font-size: 13px; }
+  html.touch #story .sk::after { content: "Chạm để tiếp tục"; font-size: 13px; }
+  `;
+  document.head.appendChild(st);
+
+  // ---------- 2. Thẻ meta: không cho trình duyệt phóng to / kéo trang khi chơi ----------
+  try {
+    let m = document.querySelector('meta[name="viewport"]'); if (!m) { m = document.createElement("meta"); m.name = "viewport"; document.head.appendChild(m); }
+    m.content = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+    for (const [n, c] of [["apple-mobile-web-app-capable", "yes"], ["mobile-web-app-capable", "yes"], ["apple-mobile-web-app-status-bar-style", "black-translucent"]]) {
+      if (!document.querySelector(`meta[name="${n}"]`)) { const x = document.createElement("meta"); x.name = n; x.content = c; document.head.appendChild(x); }
+    }
+  } catch (e) {}
+
+  if (!HAS) return;
+  // laptop cảm ứng: chạm màn hình → hiện nút; dùng chuột/bàn phím → ẩn nút, trả lại điều khiển chuột như cũ
+  addEventListener("pointerdown", e => { if (e.pointerType === "touch" || e.pointerType === "pen") setMode(true); else if (e.pointerType === "mouse") setMode(false); }, true);
+  addEventListener("mousemove", e => { if (!PRIMARY && (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) && !e.sourceCapabilities?.firesTouchEvents) setMode(false); }, true);
+  addEventListener("keydown", e => { if (!PRIMARY && e.isTrusted && TOUCH && !/^(Space|Enter|Escape)$/.test(e.code)) setMode(false); }, true);
+
+  // ---------- 3. Máy cảm ứng: đồ họa nhẹ hơn lần đầu chơi (vẫn đổi được trong Cài đặt) ----------
+  try { if (PRIMARY && !SET.mob1) { SET.mob1 = 1; SET.quality = "net"; saveSet(); applySet(); } } catch (e) {}
+  // đang dùng cảm ứng thì không xin khóa chuột (tránh chữ "Nhấp chuột…"); dùng chuột thì khóa như bình thường
+  try { const orig = cv.requestPointerLock; if (orig) cv.requestPointerLock = function () { if (TOUCH) return Promise.resolve(); return orig.apply(this, arguments); }; } catch (e) {}
+  document.addEventListener("gesturestart", e => { if (TOUCH) e.preventDefault(); });
+
+  // ---------- 4. Phím giả ----------
+  const fire = (code, type = "keydown") => {
+    const key = code === "Space" ? " " : code === "Tab" ? "Tab" : code === "Escape" ? "Escape" : code.replace(/^Key|^Digit/, "").toLowerCase();
+    document.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true }));
+  };
+  const tap = code => { fire(code); setTimeout(() => fire(code, "keyup"), 90); };
+
+  // ---------- 5. Giao diện điều khiển ----------
+  const tc = document.createElement("div"); tc.id = "tc";
+  tc.innerHTML = `<div class="zone zl"></div><div class="zone zr"></div><div class="stick"><div class="knob"></div></div><div class="stick ghost"><div class="knob"></div></div>`;
+  document.body.appendChild(tc);
+  const rot = document.createElement("div"); rot.id = "rot"; rot.innerHTML = `<div class="ph"></div><div>Hãy xoay ngang điện thoại để chơi</div>`; document.body.appendChild(rot);
+  const safeB = "env(safe-area-inset-bottom)", safeR = "env(safe-area-inset-right)";
+  // [mã phím, chữ, lớp, right(px), bottom(px) | top(px), giữ?]
+  const BTN = [
+    ["KeyE", "Tương<br>tác", "tcbig", 22, 104, 0, 0],
+    ["KeyG", "Dùng<br>vũ khí", "", 112, 28, 0, 0],
+    ["Space", "Nhảy", "", 22, 28, 0, 0],
+    ["KeyC", "Ngồi", "", 112, 104, 0, 0],
+    ["KeyF", "Đèn<br>pin", "", 22, 196, 0, 0],
+    ["KeyQ", "Đổi<br>vũ khí", "", 202, 28, 0, 0],
+    ["ShiftLeft", "Chạy", "", 112, 180, 0, 1],
+    ["KeyP", "☰", "tcsm", 12, 0, 12, 0],
+    ["Tab", "Nhiệm<br>vụ", "tcsm", 64, 0, 12, 0],
+    ["KeyM", "Bản<br>đồ", "tcsm", 116, 0, 12, 0],
+    ["KeyN", "Sổ<br>tay", "tcsm", 168, 0, 12, 0],
+    ["KeyH", "Gợi<br>ý", "tcsm", 220, 0, 12, 0],
+  ];
+  for (const [code, label, cls, r, b, top, hold] of BTN) {
+    const el = document.createElement("div"); el.className = "tcb " + cls; el.innerHTML = label;
+    el.style.right = `calc(${r}px + ${safeR})`;
+    if (top) el.style.top = `calc(${top}px + env(safe-area-inset-top))`; else el.style.bottom = `calc(${b}px + ${safeB})`;
+    if (code === "ShiftLeft") el.dataset.run = 1;
+    el.addEventListener("touchstart", e => {
+      e.preventDefault(); e.stopPropagation();
+      if (hold) { const on = !keys[code]; keys[code] = on; el.classList.toggle("on", on); return; }   // "Chạy": chạm bật / chạm lại tắt
+      el.classList.add("on"); tap(code); setTimeout(() => el.classList.remove("on"), 140);
+    }, { passive: false });
+    tc.appendChild(el);
+  }
+
+  // cần điều khiển trái: chạm ở đâu thì cần hiện ở đó
+  const zl = tc.querySelector(".zl"), zr = tc.querySelector(".zr"), stick = tc.querySelector(".stick:not(.ghost)"), knob = stick.querySelector(".knob"), ghost = tc.querySelector(".stick.ghost");
+  let sid = null, sx = 0, sy = 0;
+  const setMove = (dx, dy) => {
+    const R = 50, m = Math.hypot(dx, dy), k = m > R ? R / m : 1, nx = dx * k / R, ny = dy * k / R;
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    keys.KeyW = ny < -.35; keys.KeyS = ny > .35; keys.KeyA = nx < -.35; keys.KeyD = nx > .35;
+  };
+  const stopMove = () => { sid = null; stick.style.display = "none"; ghost.style.display = ""; keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = false; knob.style.transform = ""; };
+  zl.addEventListener("touchstart", e => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; stick.style.left = sx + "px"; stick.style.top = sy + "px"; stick.style.display = "block"; ghost.style.display = "none"; setMove(0, 0); }, { passive: false });
+  zl.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) setMove(t.clientX - sx, t.clientY - sy); }, { passive: false });
+  for (const ev of ["touchend", "touchcancel"]) zl.addEventListener(ev, e => { for (const t of e.changedTouches) if (t.identifier === sid) stopMove(); });
+
+  // vùng phải: vuốt để nhìn; chạm nhẹ (không vuốt) = dùng vũ khí như bấm chuột trái
+  let lid = null, lx = 0, ly = 0, lt = 0, moved = 0;
+  zr.addEventListener("touchstart", e => { e.preventDefault(); if (lid !== null) return; const t = e.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; lt = Date.now(); moved = 0; }, { passive: false });
+  zr.addEventListener("touchmove", e => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === lid) {
+      const dx = t.clientX - lx, dy = t.clientY - ly; lx = t.clientX; ly = t.clientY; moved += Math.abs(dx) + Math.abs(dy);
+      if (S.paused) continue;
+      const k = (SET.sens || 5) / 5 * .0058;
+      P1.a += dx * k; P1.pitch = Math.max(-1.1, Math.min(1.1, P1.pitch - dy * k * (SET.invert ? -1 : 1)));
+    }
+  }, { passive: false });
+  for (const ev of ["touchend", "touchcancel"]) zr.addEventListener(ev, e => {
+    for (const t of e.changedTouches) if (t.identifier === lid) { lid = null; if (ev === "touchend" && moved < 10 && Date.now() - lt < 300 && typeof WPN !== "undefined" && WPN.cur && WPN.cur !== "none") tap("KeyG"); }
+  });
+
+  // ---------- 6. Phim mở đầu / lời dẫn: chạm để sang cảnh, giữ để bỏ qua ----------
+  const cine = $("cine"); let hold = 0;
+  if (cine) {
+    cine.addEventListener("touchstart", e => { e.preventDefault(); hold = setTimeout(() => { hold = 0; tap("Escape"); }, 900); }, { passive: false });
+    cine.addEventListener("touchend", e => { e.preventDefault(); if (hold) { clearTimeout(hold); hold = 0; tap("Space"); } }, { passive: false });
+  }
+
+  // ---------- 7. Vào game: xin toàn màn hình + khóa xoay ngang (Android); iPhone thì nhắc xoay ngang ----------
+  const goFull = () => {
+    try { const r = root.requestFullscreen || root.webkitRequestFullscreen; if (r && !document.fullscreenElement) { const p = r.call(root, { navigationUI: "hide" }); p?.then?.(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch?.(() => {}); } } catch (e) {}
+  };
+  document.addEventListener("touchend", e => { if (PRIMARY && e.target.closest?.("#startBtn, .sbar a.go, #pResume")) goFull(); }, true);
+
+  // ---------- 8. Hiện / ẩn bộ điều khiển theo trạng thái game ----------
+  const vis = id => { const el = $(id); return el && !el.classList.contains("hidden"); };
+  setInterval(() => {
+    const inGame = !!(S.started && !S.ending);
+    const on = inGame && !S.paused && !vis("cine") && !vis("story") && !(typeof sxEl !== "undefined" && sxEl);
+    root.classList.toggle("tcOn", on); root.classList.toggle("inGame", inGame);
+    try { if (HN.pill) HN.pill.style.display = "none"; } catch (e) {}
+    if (!on) { if (sid !== null) stopMove(); lid = null; }
+    const run = tc.querySelector("[data-run]"); if (run && !keys.ShiftLeft) run.classList.remove("on");
+    const wb = BTN.findIndex(b => b[0] === "KeyG"), qb = BTN.findIndex(b => b[0] === "KeyQ");
+    const btns = tc.querySelectorAll(".tcb"), hasW = typeof WPN !== "undefined" && (WPN.gun || WPN.club || WPN.darts);
+    if (btns[wb]) btns[wb].style.display = hasW ? "" : "none"; if (btns[qb]) btns[qb].style.display = hasW ? "" : "none";
+  }, 150);
+})();
 </script>
 </body>
 </html>
