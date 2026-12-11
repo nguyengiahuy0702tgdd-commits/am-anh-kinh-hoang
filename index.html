@@ -1373,6 +1373,8 @@ vec3 ggx(vec3 N, vec3 V, vec3 L, vec3 F0, float r) {
   vec3 H = normalize(V + L); float a = r * r, a2 = a * a, nh = max(dot(N, H), 0.), nv = max(dot(N, V), 1e-3), nl = max(dot(N, L), 0.);
   float dd = nh * nh * (a2 - 1.) + 1., D = a2 / (3.14159 * dd * dd), k = (r + 1.) * (r + 1.) / 8., G = nv / (nv * (1. - k) + k) * nl / (nl * (1. - k) + k);
   vec3 Fr = F0 + (1. - F0) * pow(1. - max(dot(H, V), 0.), 5.); return D * G * Fr / (4. * nv * max(nl, 1e-3) + 1e-4) * nl * 3.14159; }
+float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.), f.x), f.y), f.z); }
 void main(){
   vec3 Nn = normalize(vN); vec3 q1 = dFdx(vPos), q2 = dFdy(vPos); vec2 t1 = dFdx(vUV), t2 = dFdy(vUV);
   vec2 uv = vUV; float dc = length(uCam - vPos);
@@ -1390,6 +1392,10 @@ void main(){
   if (tc.a < .5) discard;
   if (abs(vL - uSky) < .5) { vec3 dsk = mix(vec3(.82, .86, .9), vec3(.4, .6, .88), clamp((vPos.y - uCam.y) / 22., 0., 1.)); o = vec4(mix(tc.rgb, dsk, uDay), 1.); return; }   // bầu trời (ban ngày trong phim)
   vec3 base = pow(tc.rgb, vec3(2.2)); if (pb) base *= mix(.35, 1., tr.r);
+  if (pb && uDay < .5) { vec3 wp = vPos * vec3(1.7, 2.3, 1.7); float g1 = vn3(wp), g2 = vn3(wp * 3.1 + 7.), g3 = vn3(wp * .45 + 3.);   // bản 123: bật 3D vẫn cũ kỹ — ố mốc, loang bẩn, chảy nước, vết máu khô
+    float grime = smoothstep(.35, .8, g1 * .6 + g2 * .4) * .55 + smoothstep(.55, .9, g3) * .3; float drip = smoothstep(.7, .95, vn3(vec3(vPos.x * 6., vPos.y * .35, vPos.z * 6.))) * (sf ? 1. : 0.) * step(.1, abs(Nn.y) < .5 ? 1. : 0.);
+    base *= .68 * (1. - grime * .6) * (1. - drip * .35); base = mix(base, base * vec3(.95, .85, .65), .35);
+    float bs = smoothstep(.82, .93, vn3(wp * .7 + 11.)) * (sf ? 1. : .4); base = mix(base, vec3(.11, .012, .008), bs * .7); }
   if (uDay > 0.) { float bl = step(base.g * 2.4, base.r) * step(base.b * 2.4, base.r) * step(base.r, .5); vec3 cl = vec3(dot(base, vec3(.3, .59, .11))) * vec3(1.2, 1.1, .95) + .02; base = mix(base, cl, bl * uDay); }   // ngày xưa: chưa có vết máu
   float hgt = dot(texture(uTex, vec3(uv, vL), 2.5).rgb, vec3(.3,.59,.11));
   vec3 N = normalize(vN); if (pb && dot(N, uCam - vPos) < 0.) N = -N;
@@ -1402,10 +1408,10 @@ void main(){
   vec3 r1 = cross(dpy, N), r2 = cross(N, dpx); float det = dot(dpx, r1);
   N = normalize(abs(det) * N - sign(det) * (dhx * r1 + dhy * r2) * .5);        // bề mặt sần
   }
-  float rgh = pb ? clamp(tr.g, .06, 1.) : .55, mtl = pb ? tr.b : 0.; vec3 F0 = mix(vec3(.04), base, mtl), dif = pb ? base * (1. - mtl) : base;
+  float rgh = pb ? clamp(tr.g, .45, 1.) : .55, mtl = pb ? tr.b : 0.; vec3 F0 = mix(vec3(.04), base, mtl), dif = pb ? base * (1. - mtl) : base;
   vec3 Ld = uCam - vPos; float d = length(Ld); vec3 L = Ld / d, V = L;
   float cosA = dot(-L, uFlDir), foc = uFl > 0. ? mix(.3, 1., smoothstep(.66, .93, cosA)) : 1.;   // bật đèn pin: xung quanh tối đi, chỉ vùng đèn sáng rõ
-  vec3 col = (dif * mix(uAmb, .6, uDay) * mix(vec3(1.), vec3(1.12, 1.02, .88), uDay) + dif * uMoonC * (max(dot(N, uMoonDir), 0.) * .8 + .2) * (1. + uDay * 1.6) + (pb ? F0 * (uAmb + dot(uMoonC, vec3(.33))) * (1. - rgh * .7) : vec3(0.))) * foc;
+  vec3 col = (dif * mix(uAmb, .6, uDay) * mix(vec3(1.), vec3(1.12, 1.02, .88), uDay) + dif * uMoonC * (max(dot(N, uMoonDir), 0.) * .8 + .2) * (1. + uDay * 1.6) + (pb ? F0 * (uAmb + dot(uMoonC, vec3(.33))) * (1. - rgh * .7) * .45 : vec3(0.))) * foc;
   float spot = smoothstep(.83, .975, cosA) * (.78 + .22 * sin(cosA * 90.)) + smoothstep(.55, .88, cosA) * .08;
   float ndl = max(dot(N, L), 0.);
   float spec = pow(max(dot(N, normalize(L + V)), 0.), 40.) * .18 * (1. - hgt * .6);
@@ -13311,8 +13317,11 @@ gameStep = (o => function (dt) {
   } catch (e) {}
 })(gameStep);
 // bản 107: bị bắt → tỉnh dậy ở MỘT CHỖ BẤT KỲ trong cả bản đồ (thường là tầng khác), không phải quanh chỗ vừa ngã
+// bản 122: hồi sinh sau khi bị bắt CHỈ ở chỗ người chơi đã từng đi qua (khu đã mở khóa), xa chỗ vừa chết, không sát món đồ / chỗ nhiệm vụ chưa làm (tránh lộ trước)
+const VISITED = { key: "", m: {} };
+gameStep = (o => function () { const r = o.apply(this, arguments); try { if (S.started && F && player) { const s = VISITED.m[F.id] || (VISITED.m[F.id] = new Set()); s.add(Math.floor(player.y) * F.w + Math.floor(player.x)); } } catch (e) {} return r; })(gameStep);
 function respawnFar(f0) {
-  const ids = Object.keys(FLOORS).filter(id => { const g = FLOORS[id]; return g && g.w * g.h > 150 && g.grid && !/^sx/.test(id); });
+  const ids = Object.keys(FLOORS).filter(id => { const g = FLOORS[id]; return g && g.w * g.h > 150 && g.grid && !/^sx/.test(id) && VISITED.m[id]?.size > 6; });
   if (!ids.length) return null;
   const others = ids.filter(id => id !== f0.id), order = (others.length && Math.random() < .7 ? [...others.sort(() => Math.random() - .5), f0.id] : [f0.id, ...others.sort(() => Math.random() - .5)]);
   const F0 = F;
@@ -13323,7 +13332,8 @@ function respawnFar(f0) {
       let best = [], L = 0;
       for (let i = 0; i < N; i++) { const x = i % W, y = (i / W) | 0; if (lab[i] || !ok(x, y)) continue; L++; const q = [i], cells = []; lab[i] = L; while (q.length) { const c = q.pop(), cx = c % W, cy = (c / W) | 0; cells.push([cx, cy]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, j = ny * W + nx; if (ok(nx, ny) && !lab[j]) { lab[j] = L; q.push(j); } } } if (cells.length > best.length) best = cells; }
       const far = (x, y) => { for (const g of ghosts) if ((g.floor ?? f.id) === f.id && Math.hypot(g.x - x, g.y - y) < 9) return false; return id !== f0.id || Math.hypot(x - player.x, y - player.y) > 18; };
-      const cand = best.filter(([x, y]) => far(x + .5, y + .5) && !f.sprites.some(s => !s.taken && (s.act || s.solid) && Math.hypot(s.x - x - .5, s.y - y - .5) < .9));
+      const vis = VISITED.m[id], spoil = f.sprites.filter(s => !s.taken && (/^sx_|^task|^tk/.test(s.k || s.act || "") || s.tkind || (s.act && /^task|^pz_|^sx/.test(s.act))));
+      const cand = best.filter(([x, y]) => vis && vis.has(y * W + x) && far(x + .5, y + .5) && !(id === f0.id && Math.hypot(x + .5 - player.x, y + .5 - player.y) < 12) && !spoil.some(s => Math.hypot(s.x - x - .5, s.y - y - .5) < 3.5) && !f.sprites.some(s => !s.taken && (s.act || s.solid) && Math.hypot(s.x - x - .5, s.y - y - .5) < .9));
       if (cand.length) { const c = cand[Math.floor(Math.random() * cand.length)]; return { f: id, x: c[0] + .5, y: c[1] + .5 }; }
     }
   } finally { F = F0; }
@@ -13545,7 +13555,7 @@ humanoid = (o => function (v, X, opt, a) {
 })(humanoid);
 
 // ===== bản 97: HỒ NƯỚC LÀM LẠI — hồ tự nhiên có bậc sâu, hòn non bộ + thác, sen, lau sậy, đá bờ; lặn không cần đèn pin =====
-const POND_DEF = { c1: { x: 28.4, y: 19.4, r: 3.4, cloud: 7.4, rock: 1, noRock: 1, noReed: 1, feat: "fountain" }, h1: { x: 31.5, y: 25.5, r: 3.5 }, g1: { x: 9.5, y: 31.5, r: 3.6, noRock: 1, fromPond: 1 }, f1: { x: 44.5, y: 77.5, r: 3.4, noRock: 1, feat: "fall" } };   // bản 112: bỏ hồ + hòn non bộ ở sân trường
+const POND_DEF = { c1: { x: 28.4, y: 19.4, r: 3.4, cloud: 7.4, rock: 1, noRock: 1, noReed: 1, feat: "fountain" }, h1: { x: 31.5, y: 25.5, r: 3.5, rock: 1, noRock: 1, noReed: 1, clean: 1, feat: "fountain", statue: 1 }, g1: { x: 9.5, y: 31.5, r: 3.6, noRock: 1, fromPond: 1 }, f1: { x: 44.5, y: 77.5, r: 3.4, noRock: 1, feat: "fall" } };   // bản 112: bỏ hồ + hòn non bộ ở sân trường
 const WY = -.16, POND = { was: 0, o2: 100, bt: 0, ov: null, bar: null, amb: 0 };
 const POND_LOOT = [
   ["Dưới bùn có hộp thiếc rỉ sét: một cục pin còn nguyên.", "Một chuỗi bùa đồng chìm dưới đáy. Bạn thấy nhẹ người hẳn.", "Một cây kim gây mê buộc dây, bọc sáp kín nước.", "Một đồng xu cổ khắc hình người đàn bà bịt mắt. Hộp thiếc cạnh đó còn một ít pin."]
@@ -13592,6 +13602,8 @@ function pondCell(v, f, x, y) {
     if (nb !== undefined) { if (nb > bed) quad(v, [[a[0], -bed, a[1], 0, 0], [b[0], -bed, b[1], 1, 0], [b[0], -nb, b[1], 1, 1], [a[0], -nb, a[1], 0, 1]], n.map(k => -k), L(ST)); continue; }
     quad(v, [[a[0], 0, a[1], 0, 0], [b[0], 0, b[1], 1, 0], [b[0], -bed, b[1], 1, 1], [a[0], -bed, a[1], 0, 1]], n, L(ST));
     const mx = (a[0] + b[0]) / 2 - dx * .06, mz = (a[1] + b[1]) / 2 - dy * .06, sd = x * 7.3 + y * 3.1 + dx * 2 + dy;
+    if (P.clean) { const ax = [Math.min(a[0], b[0]), Math.max(a[0], b[0])], az = [Math.min(a[1], b[1]), Math.max(a[1], b[1])], ox = dx * .2, oz = dy * .2;   // bồn đá mài viền gọn, không đá rải quanh
+      pbox(v, X0, Math.min(ax[0], ax[0] + ox) - (dy ? .1 : 0), 0, Math.min(az[0], az[0] + oz) - (dx ? .1 : 0), Math.max(ax[1], ax[1] + ox) + (dy ? .1 : 0), .32, Math.max(az[1], az[1] + oz) + (dx ? .1 : 0), T.stoneW || ST); continue; }
     pondRim(v, X0, mx, mz, sd, 2);
     if (_ph(sd, 5) > .45) for (let i = 0; i < 3; i++) { const rx = mx + dx * (.25 + .12 * i) + (_ph(sd, i) - .5) * .6 * Math.abs(dy), rz = mz + dy * (.25 + .12 * i) + (_ph(sd, i + 4) - .5) * .6 * Math.abs(dx), hh = 1 + _ph(sd, i + 8) * .5; pcyl(v, X0, rx, rz, 0, hh, .012, .008, 4, T.needles || T.fLeafA || ST); pcyl(v, X0, rx, rz, hh - .02, hh + .2, .032, .028, 5, T.dark || ST); }
   }
@@ -13608,7 +13620,7 @@ function pondInstall() {
     }
     if (list.length < 14) continue;
     for (let i = f.sprites.length - 1; i >= 0; i--) { const s = f.sprites[i]; const dd = Math.hypot(s.x - d.x, s.y - d.y); if (!/door/.test(s.k || "") && ((!s.act && dd < d.r * 1.25 + .6) || (dd < d.r * 1.2 + .4 && (s.solid || s.deco || /^(sc_(c?tree|plant|bush)|r_)/.test(s.k || ""))))) f.sprites.splice(i, 1); }
-    f.lake = { cells, cx: d.x, cy: d.y, r: d.r }; if (d.cloud) f.cloudY = d.cloud; if (d.feat) pondFeature(f, d);
+    f.lake = { cells, cx: d.x, cy: d.y, r: d.r, clean: d.clean }; if (d.cloud) f.cloudY = d.cloud; if (d.feat) pondFeature(f, d);
     if (!d.noRock) f.sprites.push({ k: "pond_rock", x: d.x, y: d.y, base: 0, noCol: 1, rot: 0, seed: d.x, isl: d.rock ? 1 : 0 });
     else if (!d.noReed) for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + Math.random() * .2, rr = d.r * (1.02 + Math.random() * .25); f.sprites.push({ k: "sc_greed", x: d.x + Math.cos(a) * rr * 1.15, y: d.y + Math.sin(a) * rr * .95, seed: Math.random() }); }   // lau sậy mọc quanh bờ ao
     if (d.rock) for (const [ox, oy, sr] of [[0, 0, 1.0], [.75, 0, .6], [-.75, 0, .6], [0, .75, .6], [0, -.75, .6]]) f.sprites.push({ k: "r_col", x: d.x + ox, y: d.y + oy, solid: sr, deco: 1 });
@@ -13750,7 +13762,7 @@ const HOUSE_LAY = {
     // sảnh chính: bàn tròn giữa sảnh trên thảm lớn, đôi ghế bành, giá treo áo cạnh cửa, tủ console, đầu nai, tranh, cây cảnh hai bên
     { box: [24, 22, 34, 34], kind: "hall", items: [["c", 29, 28.2, 0, "r_rug"], ["c", 29, 28.2, 0, "r_round"], ["c", 26.4, 28.2, 0, "r_armchairs"], ["w", 23.4, "r_coatrack", 24], ["w", 25.2, "r_painting", 24], ["w", 31.0, "r_painting", 24], ["w", 32.6, "r_dresser", 24], ["e", 23.0, "r_painting", 34], ["e", 26.0, "r_dresser", 34], ["e", 32.0, "r_deer", 34], ["e", 29.6, "r_mirrorW", 34], ["n", 25.6, "r_painting", 22], ["n", 32.4, "r_painting", 22], ["n", 29.0, "r_clockW", 22], ["c", 24.6, 22.6, 0, "r_fern"], ["c", 33.4, 22.6, 0, "r_fern"], ["c", 24.6, 33.4, 0, "r_fern"], ["c", 33.4, 33.4, 0, "r_fern"]] },
     // nhà xe: một chiếc xe cũ ở giữa, đồ nghề dọc tường, thùng chồng & phuy ở góc — chừa lối đi quanh xe
-    { box: [40, 2, 56, 13], kind: "garage", items: [["c", 47.2, 7.2, 0, "r_oldcar"], ["n", 43.6, "r_workbench", 2], ["n", 46.4, "r_shelfMetal", 2], ["n", 48.0, "r_shelfMetal", 2], ["n", 51.2, "r_drums", 2], ["e", 5.2, "r_shelfMetal", 56], ["e", 7.0, "r_wallShelf", 56], ["e", 9.0, "r_toolCart", 56], ["s", 51.0, "r_workbench", 13], ["s", 47.6, "r_bicycle", 13], ["s", 54.2, "r_drums", 13], ["c", 54.6, 3.4, 0, "r_boxStack"], ["c", 41.4, 11.6, 0, "r_boxStack"], ["w", 9.0, "r_wallShelf", 40], ["w", 5.0, "r_fuse", 40], ["n", 53.8, "r_pipes", 2]] },
+    { box: [40, 2, 56, 13], kind: "garage", items: [["n", 43.6, "r_workbench", 2], ["n", 46.4, "r_shelfMetal", 2], ["n", 48.0, "r_shelfMetal", 2], ["n", 51.2, "r_drums", 2], ["e", 5.2, "r_shelfMetal", 56], ["e", 7.0, "r_wallShelf", 56], ["e", 9.0, "r_toolCart", 56], ["s", 51.0, "r_workbench", 13], ["s", 47.6, "r_bicycle", 13], ["s", 54.2, "r_drums", 13], ["c", 54.6, 3.4, 0, "r_boxStack"], ["c", 41.4, 11.6, 0, "r_boxStack"], ["w", 9.0, "r_wallShelf", 40], ["w", 5.0, "r_fuse", 40], ["n", 53.8, "r_pipes", 2]] },
   ],
   t2: [
     { box: [2, 2, 15, 10], kind: "library", items: [["e", 2.6, "r_bookTall", 15], ["e", 6.2, "r_bookTall", 15], ["e", 7.8, "r_bookTall", 15], ["w", 3.0, "r_bookTall", 2], ["w", 6.8, "r_bookTall", 2], ["s", 3.2, "r_bookTall", 10], ["s", 4.8, "r_bookTall", 10], ["s", 6.4, "r_bookTall", 10], ["s", 11.0, "r_bookTall", 10], ["s", 12.6, "r_bookTall", 10], ["n", 4.0, "r_desk", 2], ["n", 11.0, "r_painting", 2], ["n", 7.6, "r_clockW", 2], ["c", 8.5, 5.6, 0, "r_rug"], ["c", 8.5, 5.2, Math.PI / 2, "r_globeDesk"], ["c", 5.6, 6.0, 0, "r_armchairs"], ["c", 11.4, 6.0, Math.PI, "r_armchairs"], ["c", 14.4, 2.6, 0, "r_fern"]] },
@@ -13804,7 +13816,7 @@ function curateHouse(f, L0) {
       const [sd, along, k, plane] = it, [rot, horiz] = SIDE[sd]; place(k, horiz ? along : plane, horiz ? plane : along, rot, 1);
     }
     // ---- bản 105: tự lấp đầy phòng theo loại phòng (dọc 4 bức tường + các cụm giữa phòng), mỗi món thử xong kiểm tra lối đi ----
-    const K = ROOM_FILL[R.kind];
+    const K = ROOM_FILL[R.kind];   // bản 121: nhà 13 vẫn lấp đồ dọc tường (thưa, có khoảng thở) + thêm các cụm đồ ở hsFurnish
     if (K) {
       const safe = fn => { const n0 = f.sprites.length; fn(); if (f.sprites.length > n0 && comps() > base) f.sprites.length = n0; };
       let wi = 0, mi = 0;
@@ -13814,9 +13826,9 @@ function curateHouse(f, L0) {
           const k = K.wall[wi % K.wall.length], w = (RMETA[k] || [1])[0] * M;
           const c = t + w / 2, x = horiz ? c : plane, y = horiz ? plane : c, n0 = f.sprites.length;
           safe(() => place(k, x, y, rot, 1));
-          if (f.sprites.length > n0) { wi++; t += w + .18 + Math.random() * .25; } else t += .3;
+          if (f.sprites.length > n0) { wi++; t += w + (MAPID === "house" ? .45 + Math.random() * .4 : .18 + Math.random() * .25); } else t += .3;   // bản 120: nhà 13 — đồ dọc tường thưa ra, có khoảng thở
         }
-        for (let t = a0 + 1.1; t < a1 - .8; t += 2.1 + Math.random() * .6) { const k = K.mount[mi++ % K.mount.length], x = horiz ? t : plane, y = horiz ? plane : t; safe(() => place(k, x, y, rot, 1)); }
+        for (let t = a0 + (MAPID === "house" ? 2.2 : 1.1); t < a1 - .8; t += (MAPID === "house" ? 4.6 : 2.1) + Math.random() * .6) { const k = K.mount[mi++ % K.mount.length], x = horiz ? t : plane, y = horiz ? plane : t; safe(() => place(k, x, y, rot, 1)); }
       }
       const gx = K.mid.length ? Math.max(1, Math.round((bx1 - bx0 - 2.6) / 2.5)) : 0, gy = Math.max(1, Math.round((by1 - by0 - 2.6) / 2.5));
       let gi = 0;
@@ -13827,7 +13839,7 @@ function curateHouse(f, L0) {
       }
       for (const [x, y] of [[bx0 + .45, by0 + .45], [bx1 - .45, by0 + .45], [bx0 + .45, by1 - .45], [bx1 - .45, by1 - .45]]) safe(() => place("r_fern", x, y, 0, 0));
       // đồ lặt vặt (đèn, chậu cây, chai lọ, gấu bông, ghế đẩu…) rải quanh mép phòng cho có hơi người ở
-      const P = ROOM_CLUT[R.kind] || [], nC = Math.round((bx1 - bx0) * (by1 - by0) / 5);
+      const P = ROOM_CLUT[R.kind] || [], nC = Math.round((bx1 - bx0) * (by1 - by0) / (MAPID === "house" ? 7 : 5));
       for (let i = 0, tries = 0; i < nC && tries < nC * 8; tries++) {
         const k = P[Math.floor(Math.random() * P.length)]; if (!k) break;
         const sd = Math.floor(Math.random() * 4), u = Math.random(), off = .5 + Math.random() * .9;
@@ -14956,7 +14968,7 @@ buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
   return r; })(buildPeopleTextures);
 const XRing = (X, ox, oz, c, sn) => ({ p: (x, y, z) => X.p(ox - x * sn + z * c, y, oz + x * c + z * sn), n: (x, y, z) => X.n(-x * sn + z * c, y, x * c + z * sn) });   // khung cục bộ tiếp tuyến với vòng tròn
 function pondFeature(f, d) {
-  if (d.feat === "fountain") { f.sprites.push({ k: "pond_fountain", x: d.x, y: d.y, rot: 0, noCol: 1, seed: 1 }); return; }
+  if (d.feat === "fountain") { if (d.statue) f.sprites = f.sprites.filter(q => !((q.k === "sc_cstatue" || q.k === "sc_fbush") && Math.hypot(q.x - d.x, q.y - d.y) < d.r + .3)); f.sprites.push({ k: "pond_fountain", x: d.x, y: d.y, rot: 0, noCol: 1, seed: 1, statue: d.statue }); return; }
   // thác nước: chọn phía bờ hồ ít lối đi nhất (nhiều cây/tường) để dựng vách đá
   let best = null; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, px = d.x + Math.cos(a) * (d.r + 1.6), py = d.y + Math.sin(a) * (d.r + 1.6); let sc = 0;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const c = f.grid[Math.floor(py + dy)]?.[Math.floor(px + dx)]; if (c !== ".") sc += 2; if (f.sprites.some(q => (q.solid || q.k === "tree") && Math.abs(q.x - px - dx) < .6 && Math.abs(q.y - py - dy) < .6)) sc++; }
@@ -14976,10 +14988,16 @@ furniture = (o => function (v, s) {
     C(0, 0, .22, .34, .3, 1.15, 16, ST); C(0, 0, .34, .5, 1.15, 1.22, 18, ST); C(0, 0, .44, .46, 1.1, 1.1, 18, W);   // bồn dưới + mặt nước trong bồn
     C(0, 0, .5, 1.25, .17, .14, 10, ST); for (const y of [.62, .9, 1.15]) C(0, 0, y, y + .05, .2, .2, 10, SD);       // thân trụ có ngấn
     C(0, 0, 1.25, 1.36, .14, .62, 14, ST); C(0, 0, 1.36, 1.46, .62, .66, 14, ST); C(0, 0, 1.42, 1.44, .58, .58, 14, W);   // bồn trên
-    C(0, 0, 1.46, 1.85, .09, .07, 8, ST); Sp(0, 1.95, 0, .13, ST); C(0, 0, 2.05, 2.2, .06, .02, 8, ST);            // ngọn trụ hình bình
-    C(0, 0, 2.2, 2.55, .018, .008, 5, FW); for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283; Sp(Math.cos(t) * .12, 2.42 - (i % 2) * .08, Math.sin(t) * .12, .02, FW, 1, 4); }   // tia nước phun lên
-    for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283, c = Math.cos(t), sn = Math.sin(t); pbox(v, XRing(X, c * .66, sn * .66, c, sn), -.23, .5, -.012, .23, 1.42, .012, FW); }   // màn nước tràn từ bồn trên xuống
-    for (let i = 0; i < 16; i++) { const t = i / 16 * 6.283, c = Math.cos(t), sn = Math.sin(t); pbox(v, XRing(X, c * 1.24, sn * 1.24, c, sn), -.27, wy, -.012, .27, .48, .012, FW); }   // nước tràn bồn dưới xuống hồ
+    if (s.statue) {   // tượng người mẹ giơ cao chiếc bình — nước chảy từ bình xuống bồn
+      C(0, 0, 1.46, 1.72, .2, .17, 10, SD); C(0, 0, 1.72, 1.76, .21, .21, 10, ST);
+      C(0, 0, 1.76, 2.45, .2, .1, 12, ST); C(0, 0, 2.45, 2.7, .1, .085, 10, ST); Sp(0, 2.8, 0, .085, ST); Sp(0, 2.84, -.04, .07, ST, .9);
+      for (const sx of [-1, 1]) { C(sx * .1, 0, 2.62, 2.66, .035, .035, 6, ST); pbox(v, X, sx * .13 - .025, 2.6, -.025, sx * .13 + .025, 3.0, .025, ST); }
+      C(0, 0, 3.0, 3.12, .06, .17, 12, ST); C(0, 0, 3.08, 3.1, .15, .15, 12, W);
+      for (let i = 0; i < 8; i++) { const t = i / 8 * 6.283, c = Math.cos(t), sn = Math.sin(t); if (i % 2 === 0) { pbox(v, XRing(X, c * .2, sn * .2, c, sn), -.015, 2.95, -.005, .015, 3.1, .005, FW); pbox(v, XRing(X, c * .22, sn * .22, c, sn), -.012, 1.44, -.005, .012, 2.95, .005, FW); } }
+    } else { C(0, 0, 1.46, 1.85, .09, .07, 8, ST); Sp(0, 1.95, 0, .13, ST); C(0, 0, 2.05, 2.2, .06, .02, 8, ST); }            // ngọn trụ hình bình
+    if (!s.statue) C(0, 0, 2.2, 2.55, .018, .008, 5, FW); if (!s.statue) for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283; Sp(Math.cos(t) * .12, 2.42 - (i % 2) * .08, Math.sin(t) * .12, .02, FW, 1, 4); }   // tia nước phun lên
+    for (let i = 0; i < 10; i++) { const t = i / 10 * 6.283, c = Math.cos(t), sn = Math.sin(t); pbox(v, XRing(X, c * .66, sn * .66, c, sn), s.statue ? -.03 : -.23, .5, -.012, s.statue ? .03 : .23, 1.42, .012, FW); }   // màn nước tràn từ bồn trên xuống
+    for (let i = 0; i < 16; i++) { const t = i / 16 * 6.283, c = Math.cos(t), sn = Math.sin(t); pbox(v, XRing(X, c * 1.24, sn * 1.24, c, sn), s.statue ? -.04 : -.27, wy, -.012, s.statue ? .04 : .27, .48, .012, FW); }   // nước tràn bồn dưới xuống hồ
     for (let i = 0; i < 12; i++) { const t = i / 12 * 6.283; Sp(Math.cos(t) * 1.3, wy + .01, Math.sin(t) * 1.3, .2, FO, .15, 6); }   // bọt nước quanh chân đài
     for (let i = 0; i < 4; i++) { const t = i / 4 * 6.283 + .4; Sp(Math.cos(t) * 1.05, .62, Math.sin(t) * 1.05, .09, SD, 1, 6); C(Math.cos(t) * 1.17, Math.sin(t) * 1.17, .55, .6, .03, .02, 5, SD); }   // đầu thú phun nước
     return;
@@ -15325,6 +15343,548 @@ function filmFxOn(rain, cctv) {
 }
 cutNext = (o => function () { const r = o.apply(this, arguments); try { const sh = CUT.on && CUT.sh; filmFxOn(!!sh?.rain, !!sh?.cctv); if (sh?.rain && typeof noise === "function" && ac) noise(sh.dur || 6, 1500, .05, .4); } catch (e) {} return r; })(cutNext);
 cutEnd = (o => function () { try { filmFxOn(0, 0); } catch (e) {} return o.apply(this, arguments); })(cutEnd);
+// ===== bản 119: BỆNH VIỆN — bố trí lại nội thất theo đúng công năng từng phòng (kể cả các phòng sinh thêm ngẫu nhiên):
+// phòng bệnh: giường đầu áp tường xếp hai dãy, tủ đầu giường, cọc truyền, bình phong giữa các giường, xe thuốc ở lối giữa
+// phòng sơ sinh: nôi xếp hàng; xét nghiệm/thí nghiệm: bàn thí nghiệm giữa phòng + tủ hóa chất, kệ lọ, tủ lạnh, bồn rửa sát tường
+// văn phòng: bàn làm việc, tủ hồ sơ, kệ sách, sofa; phòng chờ/sảnh: các dãy ghế chờ quay về TV; căng tin: bộ bàn ghế xếp lưới + quầy;
+// nhà nguyện: hai dãy ghế quỳ có lối giữa quay về bàn thờ; phòng mổ: bàn mổ giữa phòng, đèn mổ treo trần, máy theo dõi, xe dụng cụ
+Object.assign(RMETA, { hp_lab: [2.4, .9], hp_olamp: [1, 1] });
+buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
+  T.hVinyl = tex(g => { R(g, 0, 0, 128, 128, "#8f9a9a"); for (let i = 0; i < 500; i++) R(g, rnd() * 128, rnd() * 128, 2, 2, ["#7d8888", "#a6b0ae", "#6f7a7a"][i % 3]); for (let i = 0; i < 6; i++) R(g, rnd() * 128, rnd() * 128, 10 + rnd() * 20, 2 + rnd() * 4, "rgba(60,30,25,.18)"); R(g, 0, 0, 128, 1, "rgba(0,0,0,.25)"); R(g, 0, 0, 1, 128, "rgba(0,0,0,.25)"); });
+  return r; })(buildPeopleTextures);
+furniture = (o => function (v, s) {
+  if (s.k !== "hp_lab" && s.k !== "hp_olamp") return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m), Sp = (x, y, z, r, m) => psphere(v, X, x, y, z, r, 7, m);
+  const mt = T.metal, wh = T.clWhite || T.paperSheet || mt, gl = T.glassB || mt, top = T.dark || mt;
+  if (s.k === "hp_olamp") { const h = 2.9; C(0, 0, h, 3.3, .02, .02, 5, mt); B(-.02, h - .02, -.02, .6, h + .02, .02, mt); C(.6, 0, h - .25, h, .03, .03, 5, mt); C(.6, 0, h - .35, h - .25, .32, .12, 14, wh); C(.6, 0, h - .36, h - .35, .3, .3, 14, T.clWhite || wh); return; }   // đèn mổ treo trần
+  B(-1.2, 0, -.45, 1.2, .86, .45, wh); B(-1.22, .86, -.47, 1.22, .9, .47, top); for (const x of [-.9, -.3, .3, .9]) B(x - .25, .2, .45, x + .25, .8, .46, T.r_greyP || wh);
+  B(-.2, .9, -.1, .2, 1.3, .1, wh); for (const z of [-.2, .2]) B(-1.15, 1.25, z - .01, 1.15, 1.27, z + .01, mt);   // giá kệ giữa bàn
+  C(-.85, .2, .9, .92, .07, .07, 8, mt); C(-.85, .2, .92, 1.1, .02, .02, 5, mt); B(-.88, 1.08, .1, -.82, 1.2, .28, top); C(-.85, .3, .92, 1.02, .04, .04, 6, mt);   // kính hiển vi
+  for (let i = 0; i < 5; i++) C(-.3 + i * .14, -.25, .9, 1.02 + (i % 2) * .05, .03, .03, 6, gl); for (let i = 0; i < 6; i++) C(.4 + (i % 3) * .09, .25 + (i / 3 | 0) * .09, .9, .99, .025, .025, 6, [T.clRed, T.clBlue, T.gold][i % 3] || gl);   // ống nghiệm, lọ hóa chất
+  C(.85, -.2, .9, 1.05, .14, .14, 12, wh); C(.85, -.2, 1.05, 1.08, .12, .1, 12, top);   // máy ly tâm
+})(furniture);
+function hpFurnish() {
+  if (MAPID !== "hospital") return;
+  const DOORC = new Set(["Ð", "L", "Q", "d", "f", "e", "E", "X", "D"]);
+  for (const f of Object.values(FLOORS)) { if (f.id === "b1" || !f.labels) continue; const W = f.w, done = new Set();
+    f._hpL = f._hpL || new Set();
+    for (const L of f.labels) { const nm = L[0]; if (f._hpL.has(nm + L[1] + ',' + L[2])) continue; f._hpL.add(nm + L[1] + ',' + L[2]);
+      const kind = /Phòng bệnh|Khoa Nội|Khoa Nhi|hồi sức|Cấp cứu|cách ly|truyền máu|Khoa Lây|Hậu phẫu|Phòng điều trị/i.test(nm) ? "ward" : /sinh non/i.test(nm) ? "nursery" : /xét nghiệm|tiêu bản|thí nghiệm|ghép mô|Ngân hàng máu|Dược|Pha chế/i.test(nm) ? "lab" : /Văn phòng|trưởng khoa|hồ sơ|y tá trực|Nhà thuốc|Phòng bác sĩ|Hành chính/i.test(nm) ? "office" : /Sảnh|Phòng chờ/i.test(nm) ? "wait" : /Căng tin/i.test(nm) ? "canteen" : /Nhà nguyện/i.test(nm) ? "chapel" : /Phòng mổ/i.test(nm) ? "surgery" : /X-quang|siêu âm|Phòng khám/i.test(nm) ? "exam" : null;
+      if (!kind) continue;
+      // vùng phòng: loang qua ô trống, dừng ở tường/cửa
+      const k0 = Math.floor(L[2]) * W + Math.floor(L[1]); if (done.has(k0) || f.grid[Math.floor(L[2])]?.[Math.floor(L[1])] !== ".") continue;
+      const reg = new Set([k0]), q = [k0]; while (q.length && reg.size < 600) { const k = q.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, nk = ny * W + nx; if (!reg.has(nk) && f.grid[ny]?.[nx] === ".") { reg.add(nk); q.push(nk); } } }
+      if (reg.size >= 600 || reg.size < 6) continue; reg.forEach(k => done.add(k));
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; reg.forEach(k => { const x = k % W, y = (k / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (reg.size / (bw * bh) < .72) continue;
+      const inR = (x, y) => reg.has(Math.floor(y) * W + Math.floor(x));
+      // cửa ra vào của phòng: ô cửa/ô trống kề vùng
+      const doors = []; reg.forEach(k => { const x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = f.grid[y + dy]?.[x + dx]; if (DOORC.has(c) || c === SC_DR || f.sprites.some(s => s.k === "sc_door" && s.cx === x + dx && s.cy === y + dy)) doors.push([x + dx + .5, y + dy + .5]); } });
+      const keepS = s => s.act || s.tk || s.tkind || s.kind || /^sx_|door|^web$|^hp_|pond/.test(s.k || "") || !s.k;
+      const inRoom = s => inR(s.x, s.y);
+      const removed = f.sprites.filter(s => s.k !== "r_col" && inRoom(s) && !keepS(s) && (/^(r_|d_|sc_)/.test(s.k)));
+      if (removed.length) { const rs = new Set(removed), others = f.sprites.filter(s => s.k !== "r_col" && !rs.has(s));
+        f.sprites = f.sprites.filter(s => { if (rs.has(s)) return false; if (s.k !== "r_col" || !s.deco || !inRoom(s)) return true; let nr = null, d0 = 9; for (const q of removed) { const d = Math.hypot(q.x - s.x, q.y - s.y); if (d < d0) { d0 = d; nr = q; } } let d1 = 9; for (const q of others) if (inRoom(q) || Math.hypot(q.x - s.x, q.y - s.y) < 2) d1 = Math.min(d1, Math.hypot(q.x - s.x, q.y - s.y)); return !(nr && d0 <= d1); }); }
+      reg.forEach(k => { if (f.floorT) f.floorT[k] = kind === "chapel" ? (T.r_wood || T.darkwood || T.hVinyl) : T.hVinyl; });
+      const solids = () => f.sprites.filter(s => (s.solid || s.act) && inRoom(s));
+      const free = (x, y, rad) => { for (let a = 0; a < 8; a++) { const px = x + Math.cos(a * .785) * rad, py = y + Math.sin(a * .785) * rad; if (!inR(px, py)) return false; } if (doors.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < rad + 1.0)) return false; return !solids().some(s => Math.hypot(s.x - x, s.y - y) < rad + (s.solid || .35)); };
+      const put = (x, y, k, rot, o2 = {}, rad = .4) => { const md = RMETA[k] || [1, 1], hl = Math.max(md[0], md[1]) * M / 2; rad = Math.max(rad, hl * .9); if (!free(x, y, rad)) return null;
+        if (f.sprites.some(s => (s.act || /^sx_|tk/.test(s.k || s.tkind || "")) && Math.hypot(s.x - x, s.y - y) < rad + .75)) return null;   // chừa lối tới đồ cần bấm E / đồ nhặt
+        return RP(f, x, y, k, rot, o2); };
+      const n0 = f.sprites.length;
+      const horiz = bw >= bh, Lx0 = horiz ? x0 : y0, Lx1 = horiz ? x1 + 1 : y1 + 1, S0 = horiz ? y0 : x0, S1 = horiz ? y1 + 1 : x1 + 1;
+      const P = (a, b) => horiz ? [a, b] : [b, a];                       // a: dọc trục dài, b: theo trục ngắn
+      const faceIn = side => horiz ? (side < 0 ? Math.PI / 2 : -Math.PI / 2) : (side < 0 ? 0 : Math.PI);   // side -1: tường đầu trục ngắn, +1: tường cuối
+      const wallB = side => side < 0 ? S0 + .02 : S1 - .02, len = Lx1 - Lx0, wid = S1 - S0;
+      const alongWall = (side, step, k, o2 = {}, rad = .35, from = .9, to = .9) => { for (let a = Lx0 + from; a <= Lx1 - to + 1e-6; a += step) { const [x, y] = P(a, wallB(side)); put(x, y, k, faceIn(side), { wall: 1, ...o2 }, rad); } };
+      const ends = (end, k, o2 = {}, rad = .4) => { const a = end < 0 ? Lx0 + .02 : Lx1 - .02, b = (S0 + S1) / 2, [x, y] = P(a, b), rot = horiz ? (end < 0 ? 0 : Math.PI) : (end < 0 ? Math.PI / 2 : -Math.PI / 2); return put(x, y, k, rot, { wall: 1, ...o2 }, rad); };
+      if (kind === "ward") {
+        const sides = wid >= 3.2 ? [-1, 1] : [-1];
+        for (const sd of sides) for (let a = Lx0 + .75; a <= Lx1 - .75; a += 1.45) { const [x, y] = P(a, wallB(sd)), rot = faceIn(sd), [nx, ny] = P(a + .62, wallB(sd));
+          if (!free(...P(a, wallB(sd) - sd * .5), .3)) continue;
+          RP(f, x, y, "r_hBed", rot, { noCol: 1 }); for (const t of [.25, .55, .85]) { const [cx, cy] = P(a, wallB(sd) - sd * t); f.sprites.push({ k: "r_col", x: cx, y: cy, solid: .24, deco: 1 }); }
+          RP(f, nx, ny, "r_nightstand", rot, { wall: 1, noCol: 1 }); const [ix, iy] = P(a - .45, wallB(sd) - sd * .2); f.sprites.push({ k: "r_ivStand", x: ix, y: iy, rot: 0, noCol: 1, seed: a });
+          if (a + 1.45 <= Lx1 - .75) { const [sx, sy] = P(a + .73, wallB(sd) - sd * .5); f.sprites.push({ k: "r_screen", x: sx, y: sy, rot: faceIn(sd) + Math.PI / 2, noCol: 1, seed: a }); } }
+        if (wid >= 6.4) { const mid = (S0 + S1) / 2; for (let a = Lx0 + 2.2; a <= Lx1 - 2.0; a += 2.0) for (const sd of [-1, 1]) { const [x, y] = P(a, mid + sd * .05), rot = faceIn(-sd); if (!free(...P(a, mid + sd * .5), .3)) continue; RP(f, x, y, "r_hBed", rot, { noCol: 1 }); for (const t of [.3, .6, .85]) { const [cx, cy] = P(a, mid + sd * t); f.sprites.push({ k: "r_col", x: cx, y: cy, solid: .24, deco: 1 }); } const [ix, iy] = P(a - .45, mid + sd * .2); f.sprites.push({ k: "r_ivStand", x: ix, y: iy, rot: 0, noCol: 1, seed: a + sd }); }
+          put(...P(Lx0 + 1.2, (S0 + S1) / 2), "r_officeDesk", horiz ? 0 : Math.PI / 2, {}, .5); }   // dãy giường giữa (đầu giường quay vào nhau) + bàn trực y tá
+        put(...P((Lx0 + Lx1) / 2 + .7, (S0 + S1) / 2 + (wid >= 6.4 ? 1.6 : 0)), "r_trayCart", 0, {}, .3); ends(1, "r_medCab", {}, .35); put(...P(Lx0 + .8, (S0 + S1) / 2 + (sides.length > 1 ? .4 : .9)), "r_wheelchair", .7, {}, .3);
+      } else if (kind === "nursery") {
+        for (let a = Lx0 + 1.0; a <= Lx1 - .8; a += 1.5) for (let b = S0 + 1.2; b <= S1 - 1.0; b += 2.0) put(...P(a, b), "r_crib", horiz ? 0 : Math.PI / 2, {}, .32);
+        alongWall(-1, 2.2, "r_medCab", {}, .35, 1.2, 1.2);
+      } else if (kind === "lab") {
+        alongWall(-1, 1.6, "r_jarShelf", {}, .3, .9, .9); alongWall(1, 2.2, "r_medCab", {}, .35, 1.0, 1.4); ends(1, "r_fridge", {}, .35); ends(-1, "r_sinkP", {}, .3);
+        const rows = wid >= 6 ? [(S0 * 2 + S1) / 3, (S0 + S1 * 2) / 3] : wid >= 3.4 ? [(S0 + S1) / 2] : []; for (const b of rows) for (let a = Lx0 + 1.6; a <= Lx1 - 1.4; a += 1.6) put(...P(a, b), "hp_lab", horiz ? Math.PI / 2 : 0, {}, .55);
+      } else if (kind === "office") {
+        const [dx, dy] = P(Lx1 - 1.3, (S0 + S1) / 2); put(dx, dy, "r_officeDesk", horiz ? Math.PI : -Math.PI / 2, {}, .5);
+        alongWall(-1, 1.0, "r_filing", {}, .28, .8, len > 5 ? 2.2 : 1.4); alongWall(1, 1.4, "r_bookTall", {}, .3, 1.0, 1.6); put(...P(Lx0 + 1.2, (S0 + S1) / 2), "r_sofaSet", horiz ? 0 : Math.PI / 2, {}, .55); put(...P(Lx1 - .45, S0 + .45), "sc_plant", 0, {}, .2); if (len >= 9) { put(...P((Lx0 + Lx1) / 2, (S0 + S1) / 2), "r_dining", horiz ? 0 : Math.PI / 2, {}, .6); alongWall(1, 1.5, "r_filing", {}, .28, len / 2, 1.0); }
+      } else if (kind === "wait") {
+        ends(1, "r_tvset", {}, .35);
+        { const mid = (S0 + S1) / 2, cols = wid >= 5 ? [mid - 1.25, mid + 1.25] : [mid]; for (let a = Lx0 + 1.8; a <= Lx1 - 2.0; a += 1.5) for (const b of cols) put(...P(a, b), "r_benchRow", horiz ? 0 : Math.PI / 2, {}, .3); }   // các dãy ghế chờ quay về TV, có lối giữa và lối hai bên
+        for (const [a, b] of [[Lx0 + .5, S0 + .5], [Lx0 + .5, S1 - .5], [Lx1 - .5, S0 + .5], [Lx1 - .5, S1 - .5]]) put(...P(a, b), "sc_plant", 0, {}, .2);
+      } else if (kind === "canteen") {
+        alongWall(-1, 1.6, "r_counter", {}, .35, 1.0, 1.0); ends(1, "r_cooler", {}, .3);
+        for (let a = Lx0 + 2.3; a <= Lx1 - 1.9; a += 2.0) for (let b = S0 + 2.1; b <= S1 - 1.2; b += 2.0) put(...P(a, b), "r_canteen", horiz ? 0 : Math.PI / 2, {}, .5);
+      } else if (kind === "chapel") {
+        ends(1, "r_altarSm", {}, .45);
+        const mid = (S0 + S1) / 2; for (let a = Lx0 + 1.2; a <= Lx1 - 2.4; a += 1.05) for (const b of [mid - 1.05, mid + 1.05]) put(...P(a, b), "r_pews", horiz ? 0 : Math.PI / 2, {}, .35);
+        for (const b of [mid - 1.6, mid + 1.6]) put(...P(Lx1 - 1.0, b), "r_brazier", 0, {}, .25);
+      } else if (kind === "surgery") {
+        const [cx, cy] = P((Lx0 + Lx1) / 2, (S0 + S1) / 2); put(cx, cy, "r_surgTable", horiz ? Math.PI / 2 : 0, {}, .5); f.sprites.push({ k: "hp_olamp", x: cx - .3, y: cy, rot: 0, noCol: 1, seed: 1 });
+        put(...P((Lx0 + Lx1) / 2 + .9, (S0 + S1) / 2 - .7), "r_monitor", 0, {}, .25); put(...P((Lx0 + Lx1) / 2 - .9, (S0 + S1) / 2 + .7), "r_trayCart", 0, {}, .25); put(...P((Lx0 + Lx1) / 2 - .9, (S0 + S1) / 2 - .7), "r_ivStand", 0, {}, .2);
+        alongWall(-1, 1.4, "r_medCab", {}, .35, .9, .9); alongWall(1, 1.8, "r_jarShelf", {}, .3, 1.0, 1.0); ends(1, "r_sinkP", {}, .3); put(...P((Lx0 + Lx1) / 2, (S0 + S1) / 2 + 1.4), "r_gurney", horiz ? 0 : Math.PI / 2, {}, .35);
+      } else if (kind === "exam") {
+        put(...P((Lx0 + Lx1) / 2, (S0 + S1) / 2), "r_hBed", horiz ? 0 : Math.PI / 2, {}, .45); ends(1, "r_xrayBox", { noCol: 1 }, .3); alongWall(-1, 1.6, "r_medCab", {}, .35, .9, 1.2); put(...P((Lx0 + Lx1) / 2 + 1.1, (S0 + S1) / 2 - .6), "r_monitor", 0, {}, .25); put(...P(Lx0 + .9, (S0 + S1) / 2), "r_screen", horiz ? 0 : Math.PI / 2, { noCol: 1 }, .3);
+      }
+      // kiểm tra lối đi: mọi món bấm E / mở được / đồ nhặt trong phòng phải tới được từ cửa; nếu bị chặn thì gỡ bớt đồ mới đặt gần nó
+      const OPENABLE = /^r_(counter|fridge|medCab|filing|officeDesk|desk|stove|drawer|lockerRow|wardrobe|nightstand|dresser|jarShelf)$/;
+      const check = () => { const blocked = new Set(); for (const s of f.sprites) if (s.k === "r_col" && s.solid && inRoom(s)) { const cx = Math.floor(s.x), cy = Math.floor(s.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (Math.hypot(cx + dx + .5 - s.x, cy + dy + .5 - s.y) < s.solid + .18) blocked.add((cy + dy) * W + cx + dx); }
+        const seen = new Set(), q2 = []; reg.forEach(k => { const x = k % W, y = (k / W) | 0; if (!blocked.has(k) && doors.some(([dx, dy]) => Math.abs(dx - x - .5) + Math.abs(dy - y - .5) <= 1.01)) { seen.add(k); q2.push(k); } });
+        while (q2.length) { const k = q2.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nk = (y + dy) * W + x + dx; if (reg.has(nk) && !blocked.has(nk) && !seen.has(nk)) { seen.add(nk); q2.push(nk); } } }
+        if (!seen.size) return [];
+        return f.sprites.filter(s => inRoom(s) && s.k !== "r_col" && (s.act || OPENABLE.test(s.k || "") || /^sx_|tk/.test(s.k || s.tkind || "")) && ![...seen].some(k => Math.hypot(k % W + .5 - s.x, ((k / W) | 0) + .5 - s.y) < 1.25)); };
+      for (let it = 0; it < 12; it++) { const bad = check(); if (!bad.length) break; const mine = f.sprites.slice(n0).filter(s => s.k !== "r_col"); if (!mine.length) break;
+        const tgt = bad[0]; mine.sort((p1, p2) => Math.hypot(p1.x - tgt.x, p1.y - tgt.y) - Math.hypot(p2.x - tgt.x, p2.y - tgt.y)); const kill = mine[0]; if (kill === tgt) { const i = f.sprites.indexOf(kill); f.sprites.splice(i, 1); continue; }
+        const i = f.sprites.indexOf(kill); f.sprites.splice(i, 1); while (f.sprites[i] && f.sprites[i].k === "r_col" && f.sprites[i].deco) f.sprites.splice(i, 1); }
+    }
+  }
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { hpFurnish(); } catch (e) { console.warn("hpFurnish", e); } return r; })(extendMaps);
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "hospital") { hpFurnish(); for (const f of Object.values(FLOORS)) if (f.id !== "b1") buildFloorMesh(f); } } catch (e) { console.warn("hpFurnish2", e); } return r; })(setupTasks);
+// ===== bản 120: CĂN NHÀ SỐ 13 — tường mọi phòng (tầng trệt + lầu) một kiểu giấy dán tường đồng nhất; nhà xe làm lại: 2 xe đậu tách nhau,
+// mỗi xe một cửa cuốn gara trên tường bắc, đồ nghề gọn dọc tường (bàn thợ + bảng treo dụng cụ, kệ sắt, phuy, xe đạp) — bỏ đống đồ lặp lộn xộn
+Object.assign(RMETA, { hs_gdoor: [2.6, .2] });
+buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
+  const wp = (g, tone) => { R(g, 0, 0, 128, 128, tone); for (let y = 0; y < 86; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < 128; x += 16) { g.fillStyle = "rgba(120,90,60,.22)"; g.beginPath(); g.ellipse(x + 4, y + 6, 3, 5, 0, 0, 7); g.fill(); }
+    for (let x = 0; x < 128; x += 32) R(g, x, 0, 1, 86, "rgba(90,60,40,.18)"); R(g, 0, 84, 128, 4, "#5a3a24"); R(g, 0, 88, 128, 40, "#6b4529"); for (let x = 0; x < 128; x += 21) R(g, x, 90, 2, 36, "#4e321e"); R(g, 0, 124, 128, 4, "#3e2716");
+    for (let i = 0; i < 40; i++) R(g, rnd() * 128, rnd() * 84, 1 + rnd() * 3, 6 + rnd() * 18, "rgba(60,40,25,.08)"); };
+  T.hsWall = tex(g => wp(g, "#bfa985")); T.hsWallB = tex(g => wp(g, "#b8a17d"));
+  T.hsGarage = tex(g => { R(g, 0, 0, 128, 128, "#8b9196"); for (let y = 0; y < 128; y += 8) { R(g, 0, y, 128, 2, "#5f6569"); R(g, 0, y + 2, 128, 1, "#b4babd"); } for (let i = 0; i < 30; i++) R(g, rnd() * 128, rnd() * 128, 2 + rnd() * 6, 2, "rgba(110,60,30,.35)"); });
+  return r; })(buildPeopleTextures);
+furniture = (o => function (v, s) {
+  if (s.k !== "hs_gdoor") return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), mt = T.metal;
+  const hw = s.hw || 1.2; B(-hw - .15, 0, 0, -hw, 2.3, .14, mt); B(hw, 0, 0, hw + .15, 2.3, .14, mt); B(-hw - .15, 2.3, 0, hw + .15, 2.62, .22, mt);   // khung + hộp cuốn
+  for (let i = 0; i < Math.ceil(hw * 2 / 1.25); i++) { const a = -hw + i * hw * 2 / Math.ceil(hw * 2 / 1.25); B(a, 0, .02, a + hw * 2 / Math.ceil(hw * 2 / 1.25), 2.3, .06, T.hsGarage || mt); }
+  B(-hw, 0, .06, hw, .07, .1, T.dark || mt); for (const x of [-hw * .5, hw * .5]) B(x - .2, .3, .06, x + .2, .36, .1, mt); B(hw * .7, .9, .06, hw * .7 + .1, 1.05, .09, T.dark || mt);   // lá cuốn tôn, thanh đáy, tay kéo, ổ khóa
+})(furniture);
+function houseFix() {
+  if (MAPID !== "house") return;
+  for (const id of ["t1", "t2"]) { const f = FLOORS[id]; if (!f) continue; const seen = new Set(); for (const rm of f.room) if (rm && !seen.has(rm)) { seen.add(rm); rm.wall = [T.hsWall, T.hsWallB]; } }
+  const f = FLOORS.t1; if (!f) return;
+  const inG = q => q.x > 39.9 && q.x < 56.2 && q.y > 1.9 && q.y < 13.2;
+  const keep = q => q.hs || q.act || q.kind || q.tk || q.tkind || /^sx_|door|task|web/.test(q.k || "") || q.t === "bulb" || q.t === T.car || q.t === T.car2;
+  f.sprites = f.sprites.filter(q => !(inG(q) && !keep(q) && (q.k === "r_col" ? q.deco : /^[rd]_/.test(q.k || ""))));
+  if (f.sprites.some(q => q.hs && q.k === "r_workbench")) return; f._gar120 = 1; f.sprites = f.sprites.filter(q => !(q.hs && q.k === "hs_gdoor")); const n0 = f.sprites.length;
+  const car = f.sprites.find(q => q.t === T.car); if (car) { car.x = 48.1; car.y = 6.0; car.rot = Math.PI / 2; }
+  if (car) { f.sprites.push({ x: 50.7, y: 6.0, t: T.car, sh: car.sh || .85, rot: Math.PI / 2 }); for (const cx of [car.x, 50.7]) for (const z of [-1.1, -.4, .3, 1.0]) f.sprites.push({ k: "r_col", x: cx, y: 6.0 + z, solid: .42, deco: 1 }); }
+  f.sprites.push({ k: "hs_gdoor", x: 49.4, y: 2.01, rot: Math.PI / 2, noCol: 1, deco: 1, hw: 3.9 });   // bản 123: MỘT cửa cuốn lớn cho cả 2 xe
+  const N = Math.PI / 2, S_ = -Math.PI / 2;
+  RP(f, 42.6, 2.01, "r_workbench", N, { wall: 1 }); RP(f, 42.6, 2.01, "r_wallShelf", N, { wall: 1, noCol: 1 }); RP(f, 44.2, 2.01, "r_toolCart", N, { wall: 1 });
+  RP(f, 54.4, 2.01, "r_shelfMetal", N, { wall: 1 }); RP(f, 55.6, 4.0, "r_drums", Math.PI, { wall: 1 });
+  RP(f, 48.0, 12.99, "r_shelfMetal", S_, { wall: 1 }); RP(f, 50.0, 12.99, "r_bicycle", S_, { wall: 1 }); RP(f, 52.4, 12.99, "r_boxStack", S_, { wall: 1 }); RP(f, 54.8, 12.99, "r_drums", S_, { wall: 1 });
+  RP(f, 40.9, 4.6, "r_boxStack", 0, { wall: 1 });
+  for (const [x, y] of [[49.2, 9.8], [45.0, 10.6]]) f.sprites.push({ k: "d_bucket", x, y, rot: x, deco: 1, noSolidify: 1 });
+  for (let i = n0; i < f.sprites.length; i++) f.sprites[i].hs = 1;
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { houseFix(); } catch (e) { console.warn("houseFix", e); } return r; })(extendMaps);
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { houseFix(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("houseFix2", e); } return r; })(setupTasks);
+if (ROOM_FILL.garage) ROOM_FILL.garage.mid = [];   // bản 120: giữa nhà xe để trống cho 2 xe
+// bản 120: nhà 13 — bố trí theo CỤM đồ có chủ đích cho phòng rộng (không xếp hàng đồ lặp dọc tường):
+// phòng khách: các góc tiếp khách (thảm + sofa + đôi ghế bành + bàn tròn), tủ kệ dọc tường; thư viện: dãy kệ sách 2 mặt + bàn đọc;
+// phòng ngủ: tủ áo, bàn trang điểm, bàn học, góc ghế bành; phòng ăn: tủ chén; kho: dãy kệ sắt thành lối + pallet; phòng tắm: tủ, bồn rửa
+function hsFurnish() {
+  if (MAPID !== "house") return;
+  for (const id of ["t1", "t2"]) { const f = FLOORS[id]; if (!f) continue; const W = f.w; f._hsL = f._hsL || new Set();
+    for (const L of f.labels) { const nm = L[0], key = nm + L[1] + "," + L[2]; if (f._hsL.has(key)) continue; f._hsL.add(key);
+      const kind = /khách|Sảnh/i.test(nm) ? "living" : /Thư viện/i.test(nm) ? "library" : /bố mẹ/i.test(nm) ? "bed" : /Linh|chơi/i.test(nm) ? "kid" : /Phòng ăn/i.test(nm) ? "dining" : /Kho/i.test(nm) ? "store" : /tắm/i.test(nm) ? "bath" : /Chiếu nghỉ/i.test(nm) ? "landing" : null;
+      if (!kind) continue;
+      const k0 = Math.floor(L[2]) * W + Math.floor(L[1]); if (f.grid[Math.floor(L[2])]?.[Math.floor(L[1])] !== ".") continue;
+      const reg = new Set([k0]), q = [k0]; while (q.length && reg.size < 700) { const k = q.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, nk = ny * W + nx; if (!reg.has(nk) && f.grid[ny]?.[nx] === ".") { reg.add(nk); q.push(nk); } } }
+      if (reg.size >= 700 || reg.size < 12) continue;
+      let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; reg.forEach(k => { const x = k % W, y = (k / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      const inR = (x, y) => reg.has(Math.floor(y) * W + Math.floor(x)), inRoom = s => inR(s.x, s.y);
+      const doors = []; reg.forEach(k => { const x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = f.grid[y + dy]?.[x + dx]; if (c === SC_DR || /[UNunQLX]/.test(c || "") || f.sprites.some(s => s.k === "sc_door" && s.cx === x + dx && s.cy === y + dy)) doors.push([x + dx + .5, y + dy + .5]); } });
+      const n0 = f.sprites.length, solids = () => f.sprites.filter(s => (s.solid || s.act) && Math.hypot(s.x - (x0 + x1) / 2, s.y - (y0 + y1) / 2) < Math.max(x1 - x0, y1 - y0));
+      const free = (x, y, rad) => { for (let a = 0; a < 8; a++) if (!inR(x + Math.cos(a * .785) * rad, y + Math.sin(a * .785) * rad)) return false; if (doors.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < rad + 1.1)) return false;
+        if (f.sprites.some(s => (s.act || /^sx_|tk|task/.test(s.k || s.tkind || "")) && Math.hypot(s.x - x, s.y - y) < rad + .8)) return false; return !solids().some(s => Math.hypot(s.x - x, s.y - y) < rad + (s.solid || .35)); };
+      const put = (x, y, k, rot, o2 = {}, rad) => { const md = RMETA[k] || [1, 1];
+        if (o2.wall) { const fx = Math.cos(rot), fy = Math.sin(rot), d = md[1] * M, w = md[0] * M, cx = x + fx * (d / 2 + .04), cy = y + fy * (d / 2 + .04), r2 = Math.max(.12, d / 2 * .8);
+          if (![[0], [-.45], [.45]].every(([t]) => free(cx - fy * w * t, cy + fx * w * t, r2))) return null; return RP(f, x, y, k, rot, { deco: 1, ...o2 }); }
+        rad = rad ?? Math.max(md[0], md[1]) * M / 2 * .9; if (!free(x, y, rad)) return null; return RP(f, x, y, k, rot, { deco: 1, ...o2 }); };
+      const grid = (step, fn) => { for (let y = y0 + 1.6; y <= y1 - .6; y += step) for (let x = x0 + 1.6; x <= x1 - .6; x += step) fn(x, y); };
+      const wallItems = (list, step) => { let i = 0; for (const [ax, ay, bx, by, rot] of [[x0 + .9, y0 + .02, x1 + .1, y0 + .02, Math.PI / 2], [x0 + .9, y1 + .98, x1 + .1, y1 + .98, -Math.PI / 2], [x0 + .02, y0 + .9, x0 + .02, y1 + .1, 0], [x1 + .98, y0 + .9, x1 + .98, y1 + .1, Math.PI]]) {
+          const len = Math.hypot(bx - ax, by - ay); for (let t = 0; t < len; t += step) { const x = ax + (bx - ax) * t / len, y = ay + (by - ay) * t / len; if (put(x, y, list[i % list.length], rot, { wall: 1 }, .3)) i++; } } };
+      if (kind === "living") { grid(4.4, (x, y) => { if (!free(x, y, 1.5)) return; f.sprites.push({ k: "r_rug", x, y, rot: 0, noCol: 1, deco: 1 }); RP(f, x, y - .55, "r_sofaSet", Math.PI / 2, { deco: 1 }); RP(f, x, y + .8, "r_armchairs", -Math.PI / 2, { deco: 1 }); f.sprites.push({ k: "r_fern", x: x + 1.3, y: y - 1.1, rot: 0, noCol: 1, deco: 1 }); }); wallItems(["r_dresser", "r_bookTall", "r_fern"], 3.6); }
+      else if (kind === "library") { for (let x = x0 + 2.2; x <= x1 - 1.4; x += 1.6) for (let y = y0 + 1.6; y <= y1 - 1.6; y += 1.05) put(x, y, "r_bookTall", 0, {}, .35); grid(5, (x, y) => put(x, y, "r_globeDesk", 0)); }
+      else if (kind === "bed") { wallItems(["r_wardrobe", "r_dresser", "r_desk", "r_fern", "r_bookTall"], 2.8); grid(4.2, (x, y) => { if (put(x, y, "r_armchairs", 0)) f.sprites.push({ k: "r_rug", x, y, rot: 0, noCol: 1, deco: 1 }); }); }
+      else if (kind === "kid") { wallItems(["r_toybox", "r_desk", "r_bookTall", "r_toybox", "r_fern"], 2.6); for (let y = y0 + 2; y <= y1 - 1; y += 3) for (let x = x0 + 2; x <= x1 - 1; x += 3) if (inR(x, y) && !f.sprites.some(q => q.solid && Math.hypot(q.x - x, q.y - y) < 1)) f.sprites.push({ k: "r_rug", x, y, rot: 0, noCol: 1, deco: 1 }, { k: "r_toys", x: x + .4, y: y + .3, rot: x, noCol: 1, deco: 1 }); grid(3.6, (x, y) => { if (put(x, y, "r_kitTable", 0)) f.sprites.push({ k: "r_toys", x: x + .9, y, rot: 0, noCol: 1, deco: 1 }, { k: "r_rug", x, y, rot: 0, noCol: 1, deco: 1 }); }); }
+      else if (kind === "dining") { wallItems(["r_dresser", "r_wineRack", "r_fern"], 3.2); }
+      else if (kind === "store") { for (let x = x0 + 1.6; x <= x1 - 1.0; x += 2.2) for (let y = y0 + 1.3; y <= y1 - 1.0; y += 1.1) put(x, y, "r_shelfMetal", 0, {}, .32); grid(3.4, (x, y) => put(x, y, "r_pallets", 0)); }
+      else if (kind === "bath") { wallItems(["r_sinkP", "r_dresser", "r_washer"], 2.4); }
+      else if (kind === "landing") { wallItems(["r_bookTall", "r_fern", "r_dresser"], 3.0); }
+      // kiểm tra lối: đồ bấm E / đồ nhặt phải tới được từ cửa — chặn thì gỡ bớt đồ vừa đặt gần nó
+      const OPEN = /^r_(counter|fridge|medCab|filing|officeDesk|desk|stove|drawer|lockerRow|wardrobe|nightstand|dresser|jarShelf|toybox)$/;
+      const check = () => { const blk = new Set(); for (const s of f.sprites) if (s.k === "r_col" && s.solid && inRoom(s)) { const cx = Math.floor(s.x), cy = Math.floor(s.y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (Math.hypot(cx + dx + .5 - s.x, cy + dy + .5 - s.y) < s.solid + .18) blk.add((cy + dy) * W + cx + dx); }
+        const seen = new Set(), st = []; reg.forEach(k => { const x = k % W, y = (k / W) | 0; if (!blk.has(k) && doors.some(([dx, dy]) => Math.abs(dx - x - .5) + Math.abs(dy - y - .5) <= 1.01)) { seen.add(k); st.push(k); } });
+        while (st.length) { const k = st.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nk = (y + dy) * W + x + dx; if (reg.has(nk) && !blk.has(nk) && !seen.has(nk)) { seen.add(nk); st.push(nk); } } }
+        if (!seen.size) return []; return f.sprites.filter(s => inRoom(s) && s.k !== "r_col" && (s.act || OPEN.test(s.k || "") || /^sx_|tk|task/.test(s.k || s.tkind || "")) && ![...seen].some(k => Math.hypot(k % W + .5 - s.x, ((k / W) | 0) + .5 - s.y) < 1.25)); };
+      for (let it = 0; it < 20; it++) { const bad = check(); if (!bad.length) break; const mine = f.sprites.slice(n0).filter(s => s.k !== "r_col"); if (!mine.length) break; const tg = bad[0];
+        mine.sort((a, b) => Math.hypot(a.x - tg.x, a.y - tg.y) - Math.hypot(b.x - tg.x, b.y - tg.y)); const i = f.sprites.indexOf(mine[0]); f.sprites.splice(i, 1); while (f.sprites[i] && f.sprites[i].k === "r_col" && f.sprites[i].deco) f.sprites.splice(i, 1); }
+    } }
+}
+// bản 120: phòng quá rộng (hơn 19 m mỗi chiều) được chia bằng một vách ngăn có ô vòm 2 ô ở giữa → thành 2 không gian vừa phải (phòng ngủ + phòng thay đồ, phòng khách + góc đọc...)
+function hsPartition() {
+  if (MAPID !== "house") return;
+  for (const id of ["t1", "t2"]) { const f = FLOORS[id]; if (!f || f._hsPart) continue; f._hsPart = 1; const W = f.w;
+    for (const L of f.labels) { if (!/khách/i.test(L[0])) continue;
+      const k0 = Math.floor(L[2]) * W + Math.floor(L[1]); if (f.grid[Math.floor(L[2])]?.[Math.floor(L[1])] !== ".") continue;
+      const reg = new Set([k0]), q = [k0]; while (q.length && reg.size < 700) { const k = q.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, nk = ny * W + nx; if (!reg.has(nk) && f.grid[ny]?.[nx] === ".") { reg.add(nk); q.push(nk); } } }
+      if (reg.size >= 700) continue; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; reg.forEach(k => { const x = k % W, y = (k / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (Math.max(bw, bh) < 9 || Math.min(bw, bh) < 6 || reg.size / (bw * bh) < .8) continue;
+      const vert = bw >= bh, at = vert ? x0 + Math.round(bw * .5) : y0 + Math.round(bh * .5), a0 = vert ? y0 : x0, a1 = vert ? y1 : x1, mid = Math.round((a0 + a1) / 2), cells = [];
+      for (let t = a0; t <= a1; t++) { if (Math.abs(t - mid) <= 1 && t !== mid + 1) continue; cells.push(vert ? [at, t] : [t, at]); }   // chừa ô vòm rộng 2 ô ở giữa
+      const occ = ([x, y]) => !reg.has(y * W + x) || f.sprites.some(s => s.k !== "r_col" && Math.floor(s.x) === x && Math.floor(s.y) === y) || ["U", "N", "u", "n"].some(c => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => f.grid[y + dy]?.[x + dx] === c));
+      if (cells.some(occ)) continue;
+      for (const [x, y] of cells) { f.grid[y][x] = "#"; f.room[y * W + x] = null; }
+      f.path = f.path || new Set(); f._arch = f._arch || []; for (const t of [mid - 1, mid]) for (const d of [-1, 0, 1]) { const [x, y] = vert ? [at + d, t] : [t, at + d]; f.path.add(y * W + x); f._arch.push([x, y]); }   // ô vòm + 2 ô hai bên luôn để trống
+      f.sprites = f.sprites.filter(s => !(s.k === "r_col" && cells.some(([x, y]) => Math.floor(s.x) === x && Math.floor(s.y) === y)));
+    } }
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { hsPartition(); hsFurnish(); } catch (e) { console.warn("hsFurnish", e); } return r; })(extendMaps);
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { for (const id of ["t1", "t2"]) if (FLOORS[id]) { const f = FLOORS[id]; f._hsL = new Set(); if (!f.sprites.some(q => q.k === "r_sofaSet" && q.deco && q._hs)) {} } hsFurnish(); houseFix(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("hs3", e); } return r; })(setupTasks);
+function hsClearArch() { for (const id of ["t1", "t2"]) { const f = FLOORS[id]; if (!f?._arch) continue; const inA = q => f._arch.some(([x, y]) => q.x > x - .15 && q.x < x + 1.15 && q.y > y - .15 && q.y < y + 1.15);
+  const keepQ = q => q.act || q.kind || q.tk || q.tkind || /^sx_|door|task/.test(q.k || "") || q.t === "bulb"; f.sprites = f.sprites.filter(q => !(inA(q) && !keepQ(q) && (q.k !== "r_col" || q.solid))); } }
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsClearArch(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("arch", e); } return r; })(setupTasks);
+// bản 121: khi bật "Đồ họa 3D thật", giấy dán tường chung của nhà 13 cũng được thay bằng vật liệu 3D giấy dán tường cũ (trước đây không có ánh xạ nên tường giữ nguyên)
+Object.assign(SCAN_SURF, { hsWall: "beige_wall_002", hsWallB: "beige_wall_002", hVinyl: "old_linoleum_flooring_01", scExtWin: "painted_plaster_wall", scExtPl: "painted_plaster_wall", hsGarage: "corrugated_iron_03" });
+// bản 122: vào game không có nhạc nền — nhạc chỉ phát ở menu / giao diện ngoài
+Music.start = (o => function (map) { if (map !== "menu") { try { this.stop(); } catch (e) {} this.cfg = null; return; } return o.apply(this, arguments); })(Music.start);
+setupTasks = (o => function () { VISITED.m = {}; return o.apply(this, arguments); })(setupTasks);
+// ===== bản 122: THƯ VIỆN nhà 13 làm lại bằng tay — giá sách âm tường phía bắc (giữ), 2 khối kệ sách 2 mặt hai bên lối giữa, bàn đọc dài có ghế + thảm ở lối giữa,
+// góc đọc sách (2 ghế bành, bàn tròn, đèn cây) phía tây nam, bàn viết + quả địa cầu phía đông nam; bỏ đồ lặp lộn xộn
+function hsLibrary() {
+  if (MAPID !== "house") return; const f = FLOORS.t2; if (!f) return;
+  const inL = q => q.x > 2 && q.x < 15 && q.y > 2 && q.y < 10;
+  const keep = q => q.hsl || (q.act && !/^rOpen_/.test(q.act)) || q.kind || q.tk || q.tkind || /^sx_|door|task/.test(q.k || "") || q.t === "bulb";
+  f.sprites = f.sprites.filter(q => !q.hsl && !(inL(q) && !keep(q) && (q.k === "r_col" ? q.deco : true)));
+  f.lights = f.lights.filter(l => !l.hsl); const n0 = f.sprites.length, N = Math.PI / 2;
+  for (const x of [3.3, 4.8, 6.3, 11.2, 12.7, 14.2]) for (const y of [3.7, 4.75]) { RP(f, x, y, "sc_shelf", 0, { idx: x * 3 + y, seed: x }); }   // 6 dãy kệ 2 mặt chạy bắc–nam
+  f.sprites.push({ k: "r_rug", x: 8.9, y: 5.4, rot: N, noCol: 1 }); RP(f, 8.9, 4.4, "sc_ltable", 0); RP(f, 8.9, 6.3, "sc_ltable", 0);
+  for (const [tx, ty] of [[8.9, 4.4], [8.9, 6.3]]) for (const [dx, dy] of [[-.42, -.22], [-.42, .22], [.42, -.22], [.42, .22]]) f.sprites.push({ k: "sc_chair", x: tx + dx, y: ty + dy, rot: dx < 0 ? 0 : Math.PI, noCol: 1, seed: dy });
+  f.sprites.push({ k: "r_rug", x: 4.4, y: 8.0, rot: 0, noCol: 1 }); RP(f, 4.4, 8.4, "r_armchairs", -N); RP(f, 3.0, 7.0, "r_fern", 0, { noCol: 1 });
+  RP(f, 12.6, 9.98, "r_desk", -N, { wall: 1 }); RP(f, 14.2, 8.0, "r_globeDesk", 0); RP(f, 14.6, 9.4, "r_fern", 0, { noCol: 1 });
+  for (let i = n0; i < f.sprites.length; i++) f.sprites[i].hsl = 1;
+  f.lights.push({ x: 4.4, y: 7.6, h: .9, i: .35, r: 1, g: .8, b: .55, f: 1 }, { x: 8.9, y: 5.4, h: 1.2, i: .45, r: 1, g: .85, b: .6, f: .8 }, { x: 12.6, y: 9.3, h: .9, i: .3, r: 1, g: .8, b: .55, f: 1 }); f.lights.slice(-3).forEach(l => l.hsl = 1);
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { hsLibrary(); } catch (e) { console.warn("hsLib", e); } return r; })(extendMaps);
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsLibrary(); if (FLOORS.t2) buildFloorMesh(FLOORS.t2); } } catch (e) { console.warn("hsLib2", e); } return r; })(setupTasks);
+// ===== bản 123: PHÒNG BỐ MẸ làm lại — giường đôi đầu áp tường tây, 2 tủ đầu giường + đèn ngủ, thảm dưới giường; bàn trang điểm + gương bên trái cửa;
+// 2 tủ áo đứng cạnh nhau trên tường bắc; kệ TV thấp + tranh trên tường nam nhìn về giường; góc ghế bành đọc sách phía tây nam; cây cảnh ở góc
+const RPk = (f, x, y, k, rot, o = {}) => { const K = o.K || 1.75, md = RMETA[k]; if (md) RMETA[k] = [md[0] * K, md[1] * K]; try { return RP(f, x, y, k, rot, { ...o, kb: K }); } finally { if (md) RMETA[k] = md; } };
+realModel = (o => function (v, s) { if (!s.kb || s.kb === 1) return o(v, s); const n0 = v.length, r = o(v, s), k = s.kb, b = s.base || 0; for (let i = n0; i < v.length; i += 9) { v[i] = s.x + (v[i] - s.x) * k; v[i + 1] = b + (v[i + 1] - b) * k; v[i + 2] = s.y + (v[i + 2] - s.y) * k; } return r; })(realModel);
+function hsBedroom() { const K = 1.75;
+  if (MAPID !== "house") return; const f = FLOORS.t2; if (!f) return;
+  const inB = q => q.x > 31.9 && q.x < 46.1 && q.y > 23.9 && q.y < 35.1;
+  const keep = q => (q.act && !/^rOpen_/.test(q.act)) || q.kind || q.tk || q.tkind || /^sx_|door|task|web/.test(q.k || "") || q.t === T.doll || q.t === "bulb" || q.candle || q.flame;
+  f.sprites = f.sprites.filter(q => !q.hsb && !(inB(q) && !keep(q) && (q.mesh === "bed" || (q.k === "r_col" ? q.deco : /^[rd]_/.test(q.k || "")))));
+  f.lights = f.lights.filter(l => !l.hsb);
+  for (let y = 24; y <= 34; y++) for (let x = 32; x <= 45; x++) if (f.grid[y][x] === "#") f.grid[y][x] = ".";   // bỏ vách ngăn cũ cắt ngang giường
+  const n0 = f.sprites.length, N = Math.PI / 2, S_ = -Math.PI / 2, E = 0, Wr = Math.PI, op = (s) => { if (typeof OPENABLE !== "undefined" && OPENABLE[s.k]) { s.act = "rOpen_" + s.k; s.reach = 1.8; s.wide = .55; } return s; };
+  f.sprites.push({ k: "r_rug", x: 34.4, y: 29.3, rot: 0, noCol: 1, kb: K });
+  RPk(f, 32.01, 29.3, "r_bed", E, { wall: 1 });
+  op(RPk(f, 32.01, 28.45, "r_nightstand", E, { wall: 1 })); op(RPk(f, 32.01, 30.15, "r_nightstand", E, { wall: 1 }));
+  RPk(f, 32.01, 29.3, "r_painting", E, { wall: 1, noCol: 1 });
+  op(RPk(f, 34.4, 24.01, "r_dresser", N, { wall: 1 })); RPk(f, 34.4, 24.01, "r_mirrorW", N, { wall: 1, noCol: 1 }); f.sprites.push({ k: "sc_chair", x: 34.4, y: 24.75, rot: S_, noCol: 1 });
+  op(RPk(f, 42.3, 24.01, "r_wardrobe", N, { wall: 1 })); op(RPk(f, 43.9, 24.01, "r_wardrobe", N, { wall: 1 }));
+  RPk(f, 39.8, 34.99, "r_tvset", S_, { wall: 1 }); RPk(f, 42.2, 34.99, "r_bookTall", S_, { wall: 1 });
+  f.sprites.push({ k: "r_rug", x: 34.6, y: 33.3, rot: 0, noCol: 1, kb: K }); RPk(f, 34.6, 33.3, "r_armchairs", 0); RPk(f, 32.7, 34.4, "r_fern", 0, { noCol: 1 });
+  RPk(f, 45.3, 24.7, "r_fern", 0, { noCol: 1 }); RPk(f, 32.01, 32.8, "r_clockW", E, { wall: 1, noCol: 1 });
+  f.sprites.push({ k: "r_rug", x: 39.8, y: 32.6, rot: 0, noCol: 1, kb: K }); RPk(f, 39.8, 32.6, "r_sofaSet", N);                      // góc xem TV: sofa + bàn trà nhìn về kệ TV
+  op(RPk(f, 36.2, 34.99, "r_desk", S_, { wall: 1 })); f.sprites.push({ k: "sc_chair", x: 36.2, y: 34.25, rot: N, noCol: 1 }); RPk(f, 36.2, 34.99, "r_painting", S_, { wall: 1, noCol: 1 });
+  RPk(f, 39.8, 34.99, "r_painting", S_, { wall: 1, noCol: 1, seed: 3 }); RPk(f, 43.1, 24.01, "r_painting", N, { wall: 1, noCol: 1, seed: 5 });
+  op(RPk(f, 36.3, 24.01, "r_dresser", N, { wall: 1 })); RPk(f, 45.3, 34.3, "r_fern", 0, { noCol: 1 });
+  f.sprites.push({ k: "r_rug", x: 38.6, y: 28.0, rot: Math.PI / 2, noCol: 1, kb: K }); RPk(f, 41.6, 27.4, "r_round", 0);            // bàn trà nhỏ giữa phòng
+  op(RPk(f, 45.99, 33.0, "r_dresser", Wr, { wall: 1 })); RPk(f, 45.99, 33.0, "r_mirrorW", Wr, { wall: 1, noCol: 1 });
+  f.sprites.push({ k: "d_trunk", x: 33.85, y: 29.3, rot: Math.PI / 2, deco: 1, solid: .3 });   // rương cuối giường
+  for (const [k, x, y] of [["d_lamp", 32.35, 28.45], ["d_lamp", 32.35, 30.15], ["d_bottles", 34.4, 24.3], ["d_teddy", 32.7, 29.0], ["d_frame", 36.3, 24.3]]) f.sprites.push({ k, x, y, rot: 0, deco: 1, noSolidify: 1 });
+  for (let i = n0; i < f.sprites.length; i++) f.sprites[i].hsb = 1;
+  f.lights.push({ x: 32.6, y: 28.45, h: .75, i: .3, r: 1, g: .75, b: .45, f: 1, hsb: 1 }, { x: 32.6, y: 30.15, h: .75, i: .3, r: 1, g: .75, b: .45, f: 1, hsb: 1 }, { x: 34.4, y: 24.6, h: 1.2, i: .25, r: 1, g: .85, b: .65, f: .8, hsb: 1 });
+}
+extendMaps = (o => function () { const r = o.apply(this, arguments); try { hsBedroom(); } catch (e) { console.warn("hsBed", e); } return r; })(extendMaps);
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsBedroom(); hsLibrary(); if (FLOORS.t2) buildFloorMesh(FLOORS.t2); } } catch (e) { console.warn("hsBed2", e); } return r; })(setupTasks);
+// =====================================================================
+// bản 124: CĂN NHÀ SỐ 13 — dựng lại bằng tay các phòng bố trí xấu: Phòng chơi, Sảnh cầu thang (chiếu nghỉ), Phòng Linh (lầu 1);
+// Phòng khách, Phòng ăn, Sảnh chính (tầng trệt). Đồ nội thất phóng 1,5 lần cho cân với căn nhà (trần, cửa đều cỡ gấp đôi nhà thật).
+// Mỗi món đặt có kiểm tra: không đè lên đồ nhiệm vụ / cửa / món khác; xong cả phòng kiểm tra lại đường đi tới mọi món nhiệm vụ.
+// =====================================================================
+Object.assign(RMETA, { hs_tent: [1.3, 1.3], hs_blocks: [.5, .5], hs_train: [0, 0], hs_slide: [.7, 1.7], hs_ball: [0, 0], hs_easel: [.6, .5], hs_kidtable: [1.2, 1.2],
+  hs_dollhouse: [1.0, .5], hs_console: [1.3, .42], hs_bench: [1.4, .5], hs_ftable: [1.0, 1.0], hs_gclock: [.55, .4], hs_vase: [.5, .5], hs_bean: [.8, .8], hs_pit: [1.4, 1.4], hs_flamp: [.4, .4], hs_fire: [1.6, .55], hs_stable: [.5, .5], hs_cart: [.8, .45] });
+buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
+  const solid = (c, n = 18) => tex(g => { R(g, 0, 0, 128, 128, c); for (let i = 0; i < n; i++) R(g, rnd() * 128, rnd() * 128, 2 + rnd() * 10, 1 + rnd() * 3, "rgba(0,0,0,.12)"); });
+  T.hsRed = solid("#a8322c"); T.hsBlue = solid("#2f5f9e"); T.hsYel = solid("#d8a92e"); T.hsGrn = solid("#3f7d45"); T.hsPink = solid("#c9798d"); T.hsVel = solid("#5a1e24", 40);
+  T.hsCanvas = tex(g => { R(g, 0, 0, 128, 128, "#d9cfb4"); for (let x = 0; x < 128; x += 32) R(g, x, 0, 14, 128, "#b9553f"); for (let i = 0; i < 60; i++) R(g, rnd() * 128, rnd() * 128, 3, 3, "rgba(60,40,20,.15)"); });
+  T.hsDraw = tex(g => { R(g, 0, 0, 128, 128, "#ece6d6"); g.lineWidth = 4; for (const [c, y] of [["#c0392b", 40], ["#2c5aa0", 70], ["#2e7d32", 98]]) { g.strokeStyle = c; g.beginPath(); g.moveTo(14, y); g.quadraticCurveTo(64, y - 30, 114, y); g.stroke(); }
+    g.fillStyle = "#222"; g.beginPath(); g.arc(46, 52, 10, 0, 7); g.fill(); g.beginPath(); g.arc(84, 52, 10, 0, 7); g.fill(); R(g, 40, 92, 48, 5, "#5a0f0f"); });
+  T.hsRoof = solid("#7a2b25", 30);
+  return r; })(buildPeopleTextures);
+furniture = (o => function (v, s) {
+  if (!/^hs_(tent|blocks|train|slide|ball|easel|kidtable|dollhouse|console|bench|ftable|gclock|vase|bean|pit|flamp|fire|stable|cart)$/.test(s.k || "")) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, f0.c, f0.s, M * (s.kb || 1)), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m),
+    C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m), Sp = (x, y, z, r, m, sy) => psphere(v, X, x, y, z, r, 10, m, sy), W = T.wood || T.darkwood, D = T.darkwood || W;
+  switch (s.k) {
+    case "hs_tent": { const h = 1.5; for (const [x, z] of [[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]]) C(x * .2, z * .2, 0, h + .2, .02, .02, 5, W);   // lều chơi kiểu thổ dân (4 mặt vải sọc)
+      const P = [[-.62, .62], [.62, .62], [.62, -.62], [-.62, -.62]]; for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4]; if (i === 0) continue;
+        lq(v, X, [[a[0], 0, a[1], 0, 1], [b[0], 0, b[1], 1, 1], [0, h, 0, .5, 0], [0, h, 0, .5, 0]], [(a[0] + b[0]) / 2, .4, (a[1] + b[1]) / 2], T.hsCanvas); }
+      lq(v, X, [[-.62, 0, .62, 0, 1], [-.2, 0, .7, .3, 1], [0, h, 0, .5, 0], [0, h, 0, .5, 0]], [0, .4, 1], T.hsCanvas); lq(v, X, [[.2, 0, .7, .7, 1], [.62, 0, .62, 1, 1], [0, h, 0, .5, 0], [0, h, 0, .5, 0]], [0, .4, 1], T.hsCanvas);
+      B(-.45, 0, -.45, .45, .03, .45, T.hsPink); Sp(-.15, .1, -.1, .1, T.hsYel); break; }
+    case "hs_blocks": { const cs = [T.hsRed, T.hsBlue, T.hsYel, T.hsGrn]; let y = 0; for (let i = 0; i < 6; i++) { const ox = Math.sin(i * 1.7) * .04; B(-.08 + ox, y, -.08, .08 + ox, y + .14, .08, cs[i % 4]); y += .14; }
+      for (let i = 0; i < 5; i++) B(-.25 + i * .12, 0, .18 + (i % 2) * .05, -.15 + i * .12, .1, .28 + (i % 2) * .05, cs[(i + 1) % 4]); break; }
+    case "hs_train": { for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, b = (i + 1) / 24 * 6.283, r = .75;   // đường ray vòng + đoàn tàu đồ chơi
+        lq(v, X, [[Math.cos(a) * (r - .06), .01, Math.sin(a) * (r - .06) * .7, 0, 0], [Math.cos(b) * (r - .06), .01, Math.sin(b) * (r - .06) * .7, 1, 0], [Math.cos(b) * (r + .06), .01, Math.sin(b) * (r + .06) * .7, 1, 1], [Math.cos(a) * (r + .06), .01, Math.sin(a) * (r + .06) * .7, 0, 1]], [0, 1, 0], D); }
+      B(-.12, .01, -.58, .14, .16, -.47, T.hsRed); C(.08, -.525, .16, .22, .025, .03, 6, T.dark || D); B(-.36, .01, -.56, -.15, .12, -.47, T.hsBlue); B(-.58, .01, -.5, -.39, .12, -.4, T.hsYel); break; }
+    case "hs_slide": { B(-.32, 0, -.8, -.28, 1.0, -.76, T.hsBlue); B(.28, 0, -.8, .32, 1.0, -.76, T.hsBlue); B(-.32, .95, -.8, .32, 1.0, -.5, T.hsYel);   // cầu trượt nhựa trẻ em
+      for (let i = 1; i <= 4; i++) B(-.3, i * .2, -.82, .3, i * .2 + .04, -.76, T.hsRed);
+      lq(v, X, [[-.25, .98, -.5, 0, 0], [.25, .98, -.5, 1, 0], [.25, .02, .85, 1, 1], [-.25, .02, .85, 0, 1]], [0, .8, .6], T.hsRed); B(-.3, .02, -.5, -.25, 1.1, -.45, T.hsYel); B(.25, .02, -.5, .3, 1.1, -.45, T.hsYel); break; }
+    case "hs_ball": Sp(0, .22, 0, .22, T.hsRed); Sp(.35, .12, .2, .12, T.hsBlue); break;
+    case "hs_easel": { B(-.28, 0, -.05, -.24, 1.45, -.01, W); B(.24, 0, -.05, .28, 1.45, -.01, W); B(-.02, 0, -.4, .02, 1.35, -.36, W); B(-.3, .7, -.02, .3, .74, .06, W);   // giá vẽ + bức vẽ nguệch ngoạc
+      pbox(v, X, -.28, .74, .02, .28, 1.3, .05, { all: W, f: T.hsDraw }); break; }
+    case "hs_kidtable": { B(-.45, .42, -.45, .45, .47, .45, T.hsYel); for (const [x, z] of [[-.4, -.4], [.4, -.4], [.4, .4], [-.4, .4]]) B(x - .03, 0, z - .03, x + .03, .42, z + .03, W);
+      const cs = [T.hsRed, T.hsBlue, T.hsGrn, T.hsPink]; [[0, -.68], [.68, 0], [0, .68], [-.68, 0]].forEach(([x, z], i) => { B(x - .15, .26, z - .15, x + .15, .3, z + .15, cs[i]); for (const [a, b] of [[-.12, -.12], [.12, -.12], [.12, .12], [-.12, .12]]) B(x + a - .02, 0, z + b - .02, x + a + .02, .26, z + b + .02, cs[i]);
+        const bx = x * 1.22, bz = z * 1.22; B(bx - (z ? .15 : .02), .3, bz - (x ? .15 : .02), bx + (z ? .15 : .02), .58, bz + (x ? .15 : .02), cs[i]); });
+      B(-.15, .47, -.1, .05, .48, .18, T.paper || T.sheet); B(.12, .47, .02, .3, .5, .06, T.hsRed); break; }
+    case "hs_dollhouse": { B(-.5, 0, 0, .5, .12, .5, D); B(-.48, .12, 0, .48, .85, .03, T.hsPink); B(-.48, .12, 0, -.45, .85, .48, T.hsPink); B(.45, .12, 0, .48, .85, .48, T.hsPink);   // nhà búp bê mở mặt trước
+      B(-.45, .47, 0, .45, .5, .46, W); B(-.02, .12, 0, .02, .85, .46, W);
+      lq(v, X, [[-.55, .85, -.02, 0, 0], [.55, .85, -.02, 1, 0], [.55, 1.15, .25, 1, 1], [-.55, 1.15, .25, 0, 1]], [0, .7, -.7], T.hsRoof); lq(v, X, [[.55, .85, .52, 0, 0], [-.55, .85, .52, 1, 0], [-.55, 1.15, .25, 1, 1], [.55, 1.15, .25, 0, 1]], [0, .7, .7], T.hsRoof);
+      B(-.35, .12, .1, -.15, .3, .3, T.hsBlue); B(.15, .5, .1, .35, .62, .35, T.hsRed); Sp(-.25, .62, .25, .06, T.sheet || T.paper); break; }
+    case "hs_console": { B(-.62, .78, 0, .62, .84, .4, W); for (const x of [-.56, .56]) for (const z of [.05, .35]) B(x - .03, 0, z - .03, x + .03, .78, z + .03, D);   // bàn console + bình hoa + đèn
+      B(-.58, .62, .05, .58, .66, .38, D); C(.32, .2, .84, 1.15, .09, .06, 10, T.hsBlue); for (let i = 0; i < 6; i++) Sp(.32 + Math.cos(i) * .08, 1.2 + (i % 3) * .05, .2 + Math.sin(i) * .08, .05, i % 2 ? T.hsRed : T.hsPink);
+      C(-.35, .2, .84, 1.12, .015, .015, 6, T.brass || D); C(-.35, .2, 1.05, 1.25, .12, .17, 10, T.cloth || T.sheet); break; }
+    case "hs_bench": { B(-.68, .38, 0, .68, .48, .45, T.hsVel); for (const x of [-.6, .6]) for (const z of [.06, .4]) C(x, z, 0, .38, .03, .025, 6, D); B(-.68, .3, .04, .68, .34, .42, D); break; }
+    case "hs_ftable": { C(0, 0, 0, .06, .28, .3, 14, D); C(0, 0, .06, .72, .06, .05, 8, D); C(0, 0, .72, .78, .5, .5, 20, W);   // bàn tròn chân trụ giữa sảnh + bình hoa lớn
+      C(0, 0, .78, 1.25, .16, .1, 12, T.hsBlue); for (let i = 0; i < 12; i++) Sp(Math.cos(i * 1.3) * .2, 1.3 + (i % 4) * .06, Math.sin(i * 1.3) * .2, .07, [T.hsRed, T.hsPink, T.hsYel][i % 3]); for (let i = 0; i < 6; i++) Sp(Math.cos(i) * .28, 1.22, Math.sin(i) * .28, .06, T.hsGrn); break; }
+    case "hs_gclock": { B(-.25, 0, 0, .25, 1.9, .38, D); B(-.2, 1.35, .38, .2, 1.75, .4, T.sheet || T.paper); B(-.15, .3, .38, .15, 1.2, .39, T.glass || T.dark); C(0, .395, .55, .65, .07, .07, 10, T.brass || T.gold); B(-.28, 1.9, -.02, .28, 2.02, .42, D); break; }
+    case "hs_bean": { const cm = [T.hsPink, T.hsBlue, T.hsGrn, T.hsYel][Math.floor((s.seed || 0) * 4) % 4]; Sp(0, .22, 0, .4, cm, .6); Sp(0, .4, -.2, .26, cm, .8); break; }   // ghế lười
+    case "hs_pit": { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; pbox(v, XF(s.x, 0, s.y, Math.cos(a), Math.sin(a), M * (s.kb || 1)), -.36, 0, .6, .0, .35, .68, T.hsBlue); }   // hồ bóng
+      const cs = [T.hsRed, T.hsYel, T.hsGrn, T.hsPink, T.hsBlue]; for (let i = 0; i < 46; i++) { const r = Math.sqrt((i * .618) % 1) * .55, a = i * 2.4; Sp(Math.cos(a) * r, .2 + (i % 3) * .06, Math.sin(a) * r, .07, cs[i % 5]); } break; }
+    case "hs_flamp": C(0, 0, 0, .04, .18, .2, 10, D); C(0, 0, .04, 1.45, .018, .018, 6, T.brass || D); C(0, 0, 1.4, 1.7, .2, .28, 12, T.cloth || T.sheet); break;   // đèn cây
+    case "hs_fire": { const st = T.marble || D; B(-.8, 0, 0, .8, 1.15, .1, st); B(-.8, 0, .1, -.5, 1.0, .5, st); B(.5, 0, .1, .8, 1.0, .5, st);   // lò sưởi + bệ trên
+      B(-.9, 1.0, 0, .9, 1.1, .6, D); B(-.5, 0, .1, .5, .05, .55, T.dark || D); B(-.5, .85, .1, .5, 1.0, .5, st); B(-.47, .05, .12, .47, .85, .14, T.dark || D);
+      for (let i = 0; i < 3; i++) pcylX(v, X, .12, .3 + i * .03, -.35 + i * .05, .3 - i * .05, .05, 6, W, W); B(-.25, 1.1, .2, -.1, 1.35, .3, T.brass || D); B(.1, 1.1, .25, .3, 1.28, .32, T.hsBlue); break; }
+    case "hs_stable": C(0, 0, 0, .55, .04, .04, 6, D); C(0, 0, .55, .6, .25, .25, 14, W); C(0, 0, 0, .03, .18, .18, 10, D); C(.05, 0, .6, .92, .015, .015, 6, T.brass || D); C(.05, 0, .85, 1.02, .1, .15, 10, T.cloth || T.sheet); break;
+    case "hs_cart": { for (const y of [.15, .55]) B(-.38, y, 0, .38, y + .04, .42, T.brass || D); for (const [x, z] of [[-.36, .02], [.36, .02], [-.36, .4], [.36, .4]]) C(x, z, .05, .82, .015, .015, 5, T.brass || D);
+      for (let i = 0; i < 4; i++) C(-.25 + i * .16, .2, .59, .85 + (i % 2) * .08, .04, .03, 8, i % 2 ? (T.glass || T.hsGrn) : T.hsGrn); break; }
+    case "hs_vase": C(0, 0, 0, .5, .14, .1, 12, T.hsBlue); C(0, 0, .5, .62, .08, .12, 12, T.hsBlue); for (let i = 0; i < 5; i++) C(Math.cos(i) * .05, Math.sin(i) * .05, .6, 1.0 + (i % 2) * .15, .01, .01, 4, T.hsGrn); break;
+  }
+})(furniture);
+const HS_K = 1.75;
+function hsRoomBuild(f, box, tag, plan, opt = {}) {
+  const [x0, y0, x1, y1] = box, inB = q => q.x > x0 - .1 && q.x < x1 + 1.1 && q.y > y0 - .1 && q.y < y1 + 1.1;
+  const isKey = q => !q.taken && ((q.act && !/^r(Open|Close)_/.test(q.act)) || q.kind || q.tk || q.tkind || /^sx_|^task|sc_door/.test(q.k || "") || (q.t && !q.k && q.solid));
+  f.sprites = f.sprites.filter(q => q.hsr !== tag && !(inB(q) && !isKey(q) && !q.hsb && !q.hsl && !q.hs && !(q.hsr && q.hsr !== tag) && (q.mesh === "bed" || (q.k === "r_col" ? q.deco : /^[rd]_|^hs_(tent|blocks|train|slide|ball|easel|kidtable|dollhouse|console|bench|ftable|gclock|vase|bean|pit|flamp|fire|stable|cart|bin|hamper|towel|shower|tires)$/.test(q.k || "")))));
+  if (opt.clearT) f.sprites = f.sprites.filter(q => !(inB(q) && !q.k && q.solid && !q.act && !q.kind && q.t !== T.horse));
+  f.lights = f.lights.filter(l => l.hsr !== tag);
+  const keys = () => f.sprites.filter(isKey); let gid = 0;
+  // bản 125: bản đồ ô bị chặn + kiểm tra đường đi TOÀN TẦNG sau mỗi món (không món nào được chặn hành lang / cửa / đồ nhiệm vụ ở chỗ khác)
+  const GW = f.w, GH = f.h, mark = (bl, c) => { const r = c.solid + .22; for (let y = Math.floor(c.y - r); y <= Math.floor(c.y + r); y++) for (let x = Math.floor(c.x - r); x <= Math.floor(c.x + r); x++) if (x >= 0 && y >= 0 && x < GW && y < GH && Math.hypot(x + .5 - c.x, y + .5 - c.y) < r) bl[y * GW + x] = 1; };
+  let blk = new Uint8Array(GW * GH); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (f.grid[y][x] !== ".") blk[y * GW + x] = 1;
+  for (const q of f.sprites) if (q.solid && !q.taken && q.k !== "sc_door") mark(blk, q);
+  const seed = f.arriveX != null ? [f.arriveX, f.arriveY] : f.id === "t2" ? [24.5, 12.6] : null;
+  const bfs = bl => { const seen = new Uint8Array(GW * GH); if (!seed) return seen; const sx = Math.floor(seed[0]), sy = Math.floor(seed[1]), st = [sx, sy]; seen[sy * GW + sx] = 1;
+    while (st.length) { const y = st.pop(), x = st.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b, i = ny * GW + nx; if (nx < 0 || ny < 0 || nx >= GW || ny >= GH || seen[i] || bl[i]) continue; seen[i] = 1; st.push(nx, ny); } } return seen; };
+  const rch = (seen, q, rr = 1.45) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(q.x) + dx, y = Math.floor(q.y) + dy; if (x >= 0 && y >= 0 && x < GW && y < GH && seen[y * GW + x] && Math.hypot(x + .5 - q.x, y + .5 - q.y) < rr) return true; } return false; };
+  const base0 = bfs(blk), actQ = q => !q.taken && (isKey(q) || (q.act && /^rOpen_/.test(q.act))); let must = f.sprites.filter(q => actQ(q) && rch(base0, q, 1.6)); let nReach = base0.reduce((a, b) => a + b, 0);
+  const free = (x, y) => f.grid[Math.floor(y)]?.[Math.floor(x)] === ".";
+  const api = {
+    put(k, x, y, rot = 0, o = {}) {   // thử đúng chỗ, vướng thì xê dịch dần (đồ áp tường: trượt dọc tường)
+      const r0 = api.put1(k, x, y, rot, o); if (r0 || o.exact) return r0; const fw = facing(rot), sx = fw.c, sy = fw.s;
+      const offs = o.wall ? [.35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4].map(d => [sx * d, sy * d]) : [.35, .7, 1.05].flatMap(r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.cos(i * .785) * r, Math.sin(i * .785) * r]));
+      for (const [dx, dy] of offs) { const r = api.put1(k, x + dx, y + dy, rot, o); if (r) return r; } return null;
+    },
+    put1(k, x, y, rot = 0, o = {}) {
+      const n0 = f.sprites.length, K = o.K ?? HS_K, md = RMETA[k]; if (md) RMETA[k] = [md[0] * K, md[1] * K];
+      try { RP(f, x, y, k, rot, { ...o, kb: K }); } finally { if (md) RMETA[k] = md; }
+      const nw = f.sprites.slice(n0), cols = nw.filter(q => q.k === "r_col"), g = ++gid; nw.forEach(q => { q.hsr = tag; q.hsg = g; if (!q.noCol && q.k !== "r_col" && typeof OPENABLE !== "undefined" && OPENABLE[q.k]) { q.act = "rOpen_" + q.k; q.reach = 1.8; q.wide = .55; } });
+      const other = f.sprites.slice(0, n0), ks = keys().filter(q => q.hsg !== g);
+      let why = ""; const bad = cols.some(c => { if (!free(c.x, c.y)) return why = "grid", true; const kq = ks.find(q => Math.hypot(q.x - c.x, q.y - c.y) < c.solid + (q.k === "sc_door" ? .75 : .5)); if (kq) return why = "key " + (kq.k || kq.act || "t"), true; const oq = other.find(q => q.solid && !q.taken && q.k === "r_col" && Math.hypot(q.x - c.x, q.y - c.y) < q.solid + c.solid - .08); if (oq) return why = "col " + oq.x.toFixed(1) + "," + oq.y.toFixed(1) + " " + (oq.hsr || ""), true; return false; })
+        || (o.noCol && !free(x, y)) || (o.noCol && o.solidChk !== 0 && ks.some(q => Math.hypot(q.x - x, q.y - y) < .45 && q.k !== "sc_door" && !/^task/.test(q.k || "")));
+      if (bad) { f.sprites.splice(n0); return null; }
+      if (cols.length && seed) { const b2 = blk.slice(); cols.forEach(c => mark(b2, c)); const sn = bfs(b2), cnt = sn.reduce((a, b) => a + b, 0);
+        if (must.some(q => q.hsg !== g && !rch(sn, q, 1.6)) || cnt < nReach - cols.length * 4 - 6) { f.sprites.splice(n0); return null; } blk = b2; nReach = cnt; must = f.sprites.filter(q => actQ(q) && rch(sn, q, 1.6));  }
+      return nw[0];
+    },
+    deco(k, x, y, rot = 0, o = {}) { if (!free(x, y)) return null; const s = { k, x, y, rot, deco: 1, noSolidify: 1, hsr: tag, hsg: ++gid, ...o }; f.sprites.push(s); return s; },
+    rug(x, y, rot = 0, K = HS_K) { return api.put("r_rug", x, y, rot, { noCol: 1, K: K * 1.15, solidChk: 0, exact: 1 }); },
+    light(x, y, h, i, r = 1, g = .8, b = .55, ff = 1) { f.lights.push({ x, y, h, i, r, g, b, f: ff, hsr: tag }); },
+  };
+  plan(api);
+  // đường đi: mọi món nhiệm vụ / cửa trong phòng phải tới được; món nào chặn thì bỏ món gần nhất
+  const F0 = F; F = f;
+  try { for (let it = 0; it < 8; it++) {
+    const W = f.w, H = f.h, seen = new Uint8Array(W * H), st = []; const ok = (x, y) => f.grid[y]?.[x] === "." && canStand(x + .5, y + .5);
+    for (const d of f.sprites.filter(q => q.k === "sc_door")) { const cx = Math.floor(d.x), cy = Math.floor(d.y); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = cx + a, y = cy + b; if (x >= 0 && y >= 0 && x < W && y < H && !seen[y * W + x] && ok(x, y)) { seen[y * W + x] = 1; st.push(x, y); } } }
+    for (const [ax, ay] of [[f.arriveX, f.arriveY]]) if (ax != null) { const x = Math.floor(ax), y = Math.floor(ay); if (ok(x, y) && !seen[y * W + x]) { seen[y * W + x] = 1; st.push(x, y); } }
+    while (st.length) { const y = st.pop(), x = st.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + a, ny = y + b; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[ny * W + nx] || !ok(nx, ny)) continue; seen[ny * W + nx] = 1; st.push(nx, ny); } }
+    const reach = (q, rr = 1.45) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.floor(q.x) + dx, y = Math.floor(q.y) + dy; if (x >= 0 && y >= 0 && seen[y * W + x] && Math.hypot(x + .5 - q.x, y + .5 - q.y) < rr) return true; } return false; };
+    const op = f.sprites.find(q => q.hsr === tag && q.act && /^rOpen_/.test(q.act) && !reach(q, 2.3) && rch(base0, q, 2.3)); if (op) { const g = op.hsg; (window.HSDBG = window.HSDBG || []).push(tag + ":drop-unreach " + op.k); f.sprites = f.sprites.filter(s => !(s.hsr === tag && s.hsg === g)); continue; }
+    const miss = keys().filter(q => inB(q) && q.k !== "sc_door" && !reach(q) && rch(base0, q));
+    if (!miss.length) break;
+    const q = miss[0]; let best = null, bd = 9; for (const s of f.sprites) if (s.hsr === tag && s.k !== "r_col" && s.k !== "r_rug" && s !== q) { const d = Math.hypot(s.x - q.x, s.y - q.y); if (d < bd) { bd = d; best = s; } }
+    if (!best) break; (window.HSDBG = window.HSDBG || []).push(tag + ":reach-drop " + best.k + " for " + (q.k || q.act) + "@" + q.x.toFixed(1) + "," + q.y.toFixed(1)); const g = best.hsg; f.sprites = f.sprites.filter(s => !(s.hsr === tag && s.hsg === g));
+  } } finally { F = F0; }
+}
+function hsRooms() {
+  if (MAPID !== "house") return; const a = FLOORS.t1, b = FLOORS.t2; if (!a || !b) return;
+  const N = Math.PI / 2, S_ = -Math.PI / 2, E = 0, Wr = Math.PI, mnt = { wall: 1, noCol: 1, solidChk: 0, exact: 1 };
+  for (const L of b.labels) if (L[0] === "Chiếu nghỉ") L[0] = "Sảnh cầu thang";
+  // ---------- LẦU 1 · PHÒNG CHƠI (x14–24, y26–33) ----------
+  const horse = b.sprites.find(q => q.t === T.horse); if (horse) { horse.x = 16.4; horse.y = 30.0; }
+  hsRoomBuild(b, [14, 26, 24, 33], "play", P => {
+    P.rug(19.2, 29.6, 0, 2.2); P.put("hs_train", 19.4, 29.5, 0, { noCol: 1, K: 1.87 });
+    P.put("hs_tent", 15.4, 27.3, .6); P.put("r_toybox", 17.6, 26.01, N, { wall: 1 }); P.put("r_bookTall", 20.2, 26.01, N, { wall: 1, K: 1.40 }); P.put("r_poster", 18.9, 26.01, N, mnt);
+    P.put("hs_slide", 22.9, 28.8, Wr); P.put("hs_dollhouse", 24.99, 27.5, Wr, { wall: 1 }); P.put("r_piano", 14.01, 30.4, E, { wall: 1, K: 1.40 }); P.put("r_poster", 14.01, 28.4, E, { ...mnt, seed: 2 });
+    P.put("hs_pit", 22.7, 32.3, 0, { K: 1.40 }); P.put("hs_kidtable", 18.8, 32.3, 0, { K: 1.52 }); P.put("hs_easel", 23.7, 30.9, Wr - .4);
+    P.put("hs_bean", 15.6, 32.6, 0, { seed: .1 }); P.put("hs_bean", 16.9, 32.9, 0, { seed: .6 }); P.put("hs_blocks", 17.1, 28.2, .4, { noCol: 1 }); P.put("hs_blocks", 21.8, 27.0, 1.1, { noCol: 1 });
+    P.put("hs_ball", 21.4, 30.9, 0, { noCol: 1 }); P.put("r_toys", 15.5, 31.0, 0, { noCol: 1 }); P.put("r_toys", 20.6, 31.4, 1, { noCol: 1 });
+    P.deco("d_teddy", 15.9, 27.9); P.deco("d_teddy", 22.5, 33.0, .7); P.deco("d_teddy", 24.4, 31.8, 2);
+    P.light(19.2, 29.6, 1.1, .35, 1, .75, .5); P.light(15.4, 27.3, .6, .25, 1, .6, .4); P.light(22.7, 32.3, .7, .2, .8, .8, 1);
+  });
+  // ---------- LẦU 1 · SẢNH CẦU THANG (x20–29, y12–22): lối chữ thập để trống, 4 góc bày đồ ----------
+  hsRoomBuild(b, [20, 12, 29, 22], "land", P => {
+    P.rug(24.5, 14.8, N, 1.6); P.rug(24.5, 19.8, N, 1.6);
+    P.put("hs_console", 22.1, 12.01, N, { wall: 1 }); P.put("r_mirrorW", 22.1, 12.01, N, mnt); P.put("hs_vase", 23.3, 12.6, 0); P.put("hs_vase", 25.8, 12.6, 0);
+    P.put("hs_gclock", 27.3, 12.01, N, { wall: 1 }); P.put("r_fern", 28.7, 12.7, 0, { noCol: 1 });
+    P.put("r_painting", 20.01, 14.6, E, mnt); P.put("hs_flamp", 20.6, 16.2, 0); P.put("hs_stable", 22.6, 15.6, 0);
+    P.put("hs_bench", 29.99, 14.6, Wr, { wall: 1 }); P.put("r_painting", 29.99, 14.6, Wr, { ...mnt, seed: 4 }); P.put("r_fern", 28.6, 16.3, 0, { noCol: 1 });
+    P.put("hs_bench", 20.01, 20.2, E, { wall: 1 }); P.put("r_painting", 20.01, 20.2, E, { ...mnt, seed: 6 }); P.put("r_fern", 22.4, 21.6, 0, { noCol: 1 });
+    P.rug(27.3, 20.2, 0, 1.1); P.put("r_armchairs", 27.3, 20.2, Wr, { K: 1.52 }); P.put("hs_flamp", 29.4, 21.5, 0);
+    P.light(24.5, 17.5, 1.9, .45, 1, .82, .6, .7); P.light(20.6, 16.2, 1.3, .25, 1, .8, .55);
+  });
+  // ---------- LẦU 1 · PHÒNG LINH (x2–11, y24–33) ----------
+  hsRoomBuild(b, [2, 24, 11, 33], "linh", P => {
+    P.rug(6.6, 29.3, 0, 2.0); P.put("r_bedS", 11.99, 31.7, Wr, { wall: 1 }); P.put("r_nightstand", 11.99, 30.2, Wr, { wall: 1 }); P.deco("d_lamp", 11.6, 30.2);
+    P.put("r_wardrobe", 11.99, 25.8, Wr, { wall: 1 }); P.put("r_desk", 2.01, 28.0, E, { wall: 1 }); P.deco("sc_chair", 2.9, 28.0, Wr, { noCol: 1 });
+    P.put("r_bookTall", 2.01, 30.7, E, { wall: 1, K: 1.40 }); P.put("hs_dollhouse", 2.01, 26.6, E, { wall: 1 });
+    P.put("r_dresser", 6.4, 24.01, N, { wall: 1 }); P.put("r_mirrorW", 6.4, 24.01, N, mnt); P.put("hs_flamp", 4.4, 24.7, 0);
+    P.put("r_toybox", 3.6, 33.99, S_, { wall: 1 }); P.put("r_bookTall", 8.6, 33.99, S_, { wall: 1, K: 1.40 });
+    P.put("hs_kidtable", 6.4, 29.4, 0, { K: 1.40 }); P.put("hs_bean", 4.6, 31.8, 0, { seed: .3 }); P.put("hs_bean", 8.7, 31.2, 0, { seed: .8 }); P.put("hs_easel", 9.4, 27.0, -2.4);
+    P.put("hs_blocks", 5.0, 27.0, .3, { noCol: 1 }); P.put("r_toys", 7.6, 32.4, 0, { noCol: 1 }); P.put("r_fern", 11.5, 24.5, 0, { noCol: 1 });
+    P.deco("d_teddy", 10.9, 32.4); P.deco("d_teddy", 3.0, 26.9, .4); P.deco("d_teddy", 6.6, 31.6, 1.2);
+    P.light(11.4, 30.2, .8, .3, 1, .7, .5); P.light(2.6, 28.0, 1.0, .25, 1, .85, .6); P.light(4.4, 24.7, 1.3, .25, 1, .8, .55);
+  });
+  // ---------- LẦU 1 · PHÒNG BỐ MẸ: thêm đồ cho đỡ trống (giữ bố trí bản 123) ----------
+  hsRoomBuild(b, [32, 24, 45, 34], "bedx", P => {
+    P.put("r_bookTall", 40.1, 24.01, N, { wall: 1, K: 1.40 }); P.put("hs_flamp", 41.2, 24.8, 0); P.put("hs_flamp", 32.7, 32.1, 0);
+    P.rug(43.3, 27.0, 0, 1.1); P.put("r_armchairs", 43.3, 27.0, Wr, { K: 1.52 }); P.put("hs_stable", 36.0, 33.7, 0);
+    P.put("hs_cart", 45.99, 30.6, Wr, { wall: 1 }); P.deco("d_bottles", 36.3, 24.3); P.deco("d_frame", 41.6, 27.2);
+    P.light(41.2, 24.8, 1.3, .25, 1, .8, .55); P.light(32.7, 32.1, 1.3, .25, 1, .8, .55);
+  });
+  // ---------- TẦNG TRỆT · PHÒNG KHÁCH (x2–12, y22–34) + góc đọc sách chữ L (x2–7, y15–21) ----------
+  hsRoomBuild(a, [2, 22, 12, 34], "liv", P => {
+    P.put("hs_fire", 6.9, 22.01, N, { wall: 1 }); P.put("r_painting", 6.9, 22.01, N, { ...mnt, seed: 9 }); P.put("r_bookTall", 3.6, 22.01, N, { wall: 1, K: 1.40 }); P.put("r_bookTall", 10.2, 22.01, N, { wall: 1, K: 1.40 });
+    P.rug(6.9, 25.6, 0, 1.8); P.put("r_sofaSet", 6.9, 25.6, S_);
+    P.rug(7.4, 31.0, 0, 1.6); P.put("r_armchairs", 7.4, 31.2, N, { K: 1.52 }); P.put("r_tvset", 7.8, 34.99, S_, { wall: 1 }); P.put("r_painting", 9.6, 34.99, S_, mnt);
+    P.put("hs_console", 2.01, 25.6, E, { wall: 1 }); P.put("r_clockW", 2.01, 31.0, E, mnt); P.put("hs_stable", 2.7, 33.7, 0); P.put("hs_flamp", 2.6, 29.5, 0);
+    P.put("r_piano", 12.99, 28.8, Wr, { wall: 1, K: 1.40 }); P.put("hs_gclock", 12.99, 32.6, Wr, { wall: 1 }); P.put("hs_cart", 12.99, 30.8, Wr, { wall: 1 });
+    P.put("r_coatrack", 11.7, 23.2, 0); P.put("r_fern", 12.4, 34.4, 0, { noCol: 1 }); P.put("r_fern", 4.6, 34.4, 0, { noCol: 1 }); P.put("hs_stable", 9.9, 25.0, 0); P.put("hs_flamp", 3.9, 23.0, 0);
+    P.light(6.9, 23.0, .6, .55, 1, .5, .2, 1); P.light(7.2, 29.0, 1.4, .3, 1, .8, .55); P.light(2.6, 29.5, 1.3, .25, 1, .8, .55);
+  });
+  hsRoomBuild(a, [2, 15, 7, 21], "livL", P => {
+    P.put("r_bookTall", 2.01, 16.6, E, { wall: 1, K: 1.40 }); P.put("r_bookTall", 2.01, 19.6, E, { wall: 1, K: 1.40 }); P.put("r_bookTall", 4.8, 15.01, N, { wall: 1, K: 1.40 });
+    P.rug(5.0, 18.6, 0, 1.2); P.put("r_armchairs", 5.0, 18.6, Wr, { K: 1.52 }); P.put("hs_flamp", 6.6, 20.6, 0); P.put("r_fern", 6.6, 15.6, 0, { noCol: 1 });
+    P.light(6.4, 20.4, 1.3, .25, 1, .8, .55);
+  });
+  // ---------- TẦNG TRỆT · PHÒNG ĂN (x15–22, y2–10, bát giác) ----------
+  hsRoomBuild(a, [15, 2, 22, 10], "din", P => {
+    P.rug(18.9, 6.4, N, 1.9); P.put("r_dining", 18.9, 6.4, N, { K: 1.64 });
+    P.put("r_dresser", 16.9, 2.01, N, { wall: 1 }); P.put("r_wardrobe", 20.8, 2.01, N, { wall: 1 }); P.put("r_painting", 18.9, 10.99, S_, mnt);
+    P.put("hs_cart", 22.99, 8.6, Wr, { wall: 1 }); P.put("r_bookTall", 22.99, 4.3, Wr, { wall: 1, K: 1.29 }); P.put("hs_vase", 16.0, 3.2, 0); P.put("hs_flamp", 15.7, 9.2, 0); P.put("r_fern", 22.3, 9.4, 0, { noCol: 1 });
+    P.light(18.9, 6.4, 1.5, .45, 1, .8, .55, .8);
+  }, { clearT: 1 });
+  // ---------- TẦNG TRỆT · SẢNH CHÍNH (x24–33, y22–33) ----------
+  hsRoomBuild(a, [24, 22, 33, 33], "hall", P => {
+    P.rug(28.6, 27.6, 0, 2.2); P.put("hs_ftable", 28.6, 27.2, 0);
+    P.put("hs_bench", 24.01, 24.8, E, { wall: 1 }); P.put("r_painting", 24.01, 24.8, E, { ...mnt, seed: 7 }); P.put("hs_gclock", 24.01, 32.4, E, { wall: 1 });
+    P.put("hs_console", 33.99, 23.6, Wr, { wall: 1 }); P.put("r_mirrorW", 33.99, 23.6, Wr, mnt); P.put("hs_bench", 33.99, 28.4, Wr, { wall: 1 }); P.put("r_painting", 33.99, 28.4, Wr, { ...mnt, seed: 3 });
+    P.put("hs_vase", 27.1, 22.7, 0); P.put("hs_vase", 30.9, 22.7, 0); P.put("r_fern", 24.7, 22.7, 0, { noCol: 1 }); P.put("r_fern", 32.6, 22.7, 0, { noCol: 1 });
+    P.put("r_coatrack", 25.9, 33.3, 0); P.put("hs_vase", 31.4, 33.4, 0); P.rug(30.9, 31.0, 0, 1.1); P.put("r_armchairs", 30.9, 31.0, Wr, { K: 1.52 }); P.put("hs_flamp", 32.9, 32.6, 0);
+    P.rug(26.4, 30.6, 0, 1.1); P.put("r_armchairs", 26.4, 30.6, E, { K: 1.52 }); P.put("hs_stable", 25.0, 32.0, 0);
+    P.light(28.6, 27.4, 1.8, .5, 1, .82, .6, .7); P.light(32.9, 32.6, 1.3, .25, 1, .8, .55);
+  });
+}
+hsPartition = function () {};   // bản 124: bỏ hẳn vách ngăn tự sinh trong nhà 13 (phòng khách trước đây bị cắt đôi)
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { for (const f of [FLOORS.t1]) if (f) for (let y = 25; y <= 25; y++) for (let x = 2; x <= 12; x++) if (f.grid[y][x] === "#" && f._arch) f.grid[y][x] = "."; hsRooms(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("hsRooms", e); } return r; })(setupTasks);
+// ===== bản 126: các phòng còn lại của nhà 13 + dọn hành lang — mỗi phòng chỉ có đồ đúng công năng của nó =====
+Object.assign(RMETA, { hs_bin: [.4, .4], hs_hamper: [.5, .4], hs_towel: [.7, .25], hs_shower: [.95, .95], hs_tires: [.7, .7] });
+furniture = (o => function (v, s) {
+  if (!/^hs_(bin|hamper|towel|shower|tires)$/.test(s.k || "")) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, f0.c, f0.s, M * (s.kb || 1)), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m),
+    C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m), mt = T.metal || T.dark, D = T.darkwood || T.wood;
+  switch (s.k) {
+    case "hs_bin": C(0, .2, 0, .62, .17, .19, 12, mt); C(0, .2, .62, .66, .2, .2, 12, T.dark || mt); break;   // thùng rác đạp chân
+    case "hs_hamper": C(0, .2, 0, .55, .2, .23, 10, T.wood || D); C(0, .2, .55, .6, .24, .24, 10, D); C(.05, .2, .6, .7, .12, .05, 8, T.cloth || T.sheet); break;   // giỏ đồ bẩn
+    case "hs_towel": B(-.33, 0, 0, -.3, 1.1, .2, mt); B(.3, 0, 0, .33, 1.1, .2, mt); for (const y of [.6, .95]) B(-.3, y, .08, .3, y + .03, .11, mt); B(-.26, .5, .06, .26, .98, .13, T.hsBlue || T.cloth); break;   // giá khăn
+    case "hs_shower": { const gl = T.glass || T.sheet; B(-.47, 0, 0, .47, .12, .95, T.sheet || T.paper); B(-.47, .12, .9, .47, 1.95, .93, gl); B(.44, .12, 0, .47, 1.95, .93, gl);   // buồng tắm đứng kính
+      C(0, .06, 1.55, 1.95, .015, .015, 6, mt); C(0, .15, 1.86, 1.9, .1, .1, 10, mt); B(-.3, .9, .01, -.05, 1.1, .05, mt); break; }
+    case "hs_tires": for (let i = 0; i < 4; i++) { C(0, .35, i * .2, i * .2 + .19, .32, .32, 14, T.dark || mt); C(0, .35, i * .2 + .19, i * .2 + .2, .16, .16, 10, mt); } break;   // chồng lốp xe
+  }
+})(furniture);
+const HS_MOUNT = new Set(["r_painting", "r_wallShelf", "r_fuse", "r_pipes", "r_clockW", "r_poster", "r_mirrorW", "r_crossW", "r_tapestry", "r_bannerW", "r_shieldW", "r_deer"]);
+function hsCorridors() {   // hành lang chỉ 1–2 ô: bỏ hết đồ đứng dưới sàn (bếp, máy giặt, tủ…) — chỉ giữ tranh, gương, đồng hồ treo tường
+  const C = { t1: [[14, 5, 15, 27], [15, 27, 23, 27], [23, 6, 39, 6], [34, 26, 43, 26], [36, 20, 36, 25]], t2: [[8, 10, 8, 23], [9, 17, 19, 17], [37, 9, 37, 23], [30, 17, 36, 17], [24, 23, 25, 25]] };
+  for (const id in C) { const f = FLOORS[id]; if (!f) continue; const inC = q => C[id].some(([x0, y0, x1, y1]) => q.x >= x0 - .05 && q.x <= x1 + 1.05 && q.y >= y0 - .05 && q.y <= y1 + 1.05);
+    let drop = false; f.sprites = f.sprites.filter(q => { if (q.k === "r_col") return !(drop && q.deco); drop = false;
+      if (!q.k || q.hsr || q.hs || q.hsb || q.hsl || q.act && !/^r(Open|Close)_/.test(q.act) || q.kind || q.tk || /^sx_|^task|sc_door|web/.test(q.k)) return true;
+      if (/^[rd]_/.test(q.k) && !HS_MOUNT.has(q.k) && inC(q)) { drop = true; return false; } return true; }); }
+}
+function hsRooms2() {
+  if (MAPID !== "house") return; const a = FLOORS.t1, b = FLOORS.t2; if (!a || !b) return;
+  const N = Math.PI / 2, S_ = -Math.PI / 2, E = 0, Wr = Math.PI, mnt = { wall: 1, noCol: 1, solidChk: 0, exact: 1 };
+  hsCorridors();
+  // ---------- BẾP chữ L: (A) x2–5 y2–8, (B) x2–12 y9–12 ----------
+  hsRoomBuild(a, [2, 2, 5, 8], "kitA", P => {
+    P.put("r_counter", 2.01, 3.4, E, { wall: 1 }); P.put("r_stove", 2.01, 4.9, E, { wall: 1 }); P.put("r_counter", 2.01, 7.6, E, { wall: 1 });
+    P.put("r_fridge", 5.99, 2.9, Wr, { wall: 1 }); P.put("r_counter", 5.99, 4.6, Wr, { wall: 1 }); P.put("r_wallShelf", 5.99, 4.6, Wr, mnt); P.put("r_wallShelf", 2.01, 3.4, E, { ...mnt, seed: 3 });
+    P.put("hs_bin", 5.5, 7.4, 0); P.light(3.8, 5.0, 1.4, .3, 1, .9, .7);
+  });
+  hsRoomBuild(a, [2, 9, 12, 12], "kitB", P => {
+    P.put("r_counter", 7.1, 9.01, N, { wall: 1 }); P.put("r_stove", 8.6, 9.01, N, { wall: 1 }); P.put("r_counter", 10.1, 9.01, N, { wall: 1 }); P.put("r_fridge", 11.8, 9.01, N, { wall: 1 });
+    P.put("r_wallShelf", 7.1, 9.01, N, mnt); P.put("r_clockW", 10.1, 9.01, N, mnt);
+    P.put("r_sinkP", 4.0, 12.99, S_, { wall: 1 }); P.put("r_counter", 5.6, 12.99, S_, { wall: 1 }); P.put("r_washer", 7.3, 12.99, S_, { wall: 1 }); P.put("r_washer", 8.5, 12.99, S_, { wall: 1 }); P.put("hs_hamper", 9.7, 12.5, 0);
+    P.put("hs_bin", 12.5, 12.4, 0); P.put("r_fern", 2.6, 12.4, 0, { noCol: 1 });
+    P.deco("d_bottles", 7.1, 9.3); P.deco("d_bottles", 5.6, 12.7); P.light(6.6, 10.9, 1.4, .35, 1, .9, .7);
+  });
+  // ---------- LẦU 1 · PHÒNG TẮM (x34–41, y2–8) ----------
+  hsRoomBuild(b, [34, 2, 41, 8], "bath", P => {
+    P.put("r_bathtub", 34.01, 3.6, E, { wall: 1 }); P.put("hs_shower", 34.01, 6.6, E, { wall: 1 });
+    P.put("r_toilet", 38.8, 2.01, N, { wall: 1 }); P.put("r_sinkP", 40.3, 2.01, N, { wall: 1 }); P.put("r_mirrorW", 40.3, 2.01, N, mnt); P.put("r_wallShelf", 38.8, 2.01, N, { ...mnt, seed: 2 });
+    P.put("hs_towel", 40.99, 6.4, Wr, { wall: 1 }); P.put("hs_hamper", 40.4, 7.6, 0); P.put("hs_bin", 37.6, 2.6, 0); P.rug(37.4, 4.6, 0, .9); P.put("r_fern", 34.6, 7.5, 0, { noCol: 1 });
+    P.deco("d_bottles", 34.5, 4.6); P.light(37.6, 4.8, 1.5, .3, .9, .95, 1);
+  });
+  // ---------- TẦNG TRỆT · KHO (x34–42, y14–19): kệ sắt áp tường, pallet hàng giữa, lối đi rộng ----------
+  hsRoomBuild(a, [34, 14, 42, 19], "kho", P => {
+    P.put("r_shelfMetal", 36.6, 14.01, N, { wall: 1 }); P.put("r_shelfMetal", 41.2, 14.01, N, { wall: 1 }); P.put("r_shelfMetal", 34.01, 15.6, E, { wall: 1 }); P.put("r_shelfMetal", 34.01, 18.6, E, { wall: 1 });
+    P.put("r_shelfMetal", 42.99, 16.4, Wr, { wall: 1 }); P.put("r_shelfMetal", 40.2, 19.99, S_, { wall: 1 }); P.put("r_pallets", 38.6, 16.8, 0, { K: 1.4 }); P.put("r_boxStack", 41.6, 18.4, 0, { K: 1.4 });
+    P.put("r_fuse", 42.99, 18.6, Wr, mnt); P.deco("d_boxes", 35.4, 17.2); P.deco("d_sack", 39.8, 15.4); P.light(38.5, 17, 1.4, .3, .9, .9, 1);
+  });
+  // ---------- TẦNG TRỆT · NHÀ KHO SAU (x44–55, y26–36): 2 dãy kệ đôi giữa kho + kệ áp tường, pallet, phuy, bàn thợ ----------
+  hsRoomBuild(a, [44, 26, 55, 36], "khosau", P => {
+    for (const x of [47.2, 49.4, 51.6]) { P.put("r_shelfMetal", x, 29.6, N, { K: 1.6 }); P.put("r_shelfMetal", x, 30.3, S_, { K: 1.6 }); P.put("r_shelfMetal", x, 33.0, N, { K: 1.6 }); P.put("r_shelfMetal", x, 33.7, S_, { K: 1.6 }); }
+    for (const x of [46.0, 48.4, 50.8, 53.2]) P.put("r_shelfMetal", x, 26.01, N, { wall: 1 });
+    P.put("r_workbench", 49.4, 36.99, S_, { wall: 1 }); P.put("r_wallShelf", 49.4, 36.99, S_, mnt); P.put("r_toolCart", 51.5, 36.99, S_, { wall: 1 });
+    P.put("r_drums", 55.99, 28.6, Wr, { wall: 1 }); P.put("r_pallets", 54.4, 31.6, 0, { K: 1.4 }); P.put("r_boxStack", 54.4, 34.6, 0, { K: 1.4 }); P.put("r_bicycle", 44.01, 34.6, E, { wall: 1 });
+    P.put("r_boxStack", 45.0, 31.2, 0, { K: 1.3 }); P.put("r_fuse", 44.01, 29.4, E, mnt); P.deco("d_boxes", 53.0, 31.4); P.deco("d_sack", 46.2, 35.8); P.deco("d_gascyl", 55.4, 35.8);
+    P.light(49.4, 31.5, 1.5, .35, .9, .9, 1); P.light(49.4, 35.6, 1.0, .2, 1, .85, .6);
+  });
+  // ---------- TẦNG TRỆT · NHÀ XE: thêm đồ dọc tường tây / đông (giữ 2 xe + cửa cuốn) ----------
+  hsRoomBuild(a, [40, 2, 55, 12], "gar", P => {
+    P.put("r_shelfMetal", 40.01, 7.2, E, { wall: 1 }); P.put("r_shelfMetal", 40.01, 9.4, E, { wall: 1 }); P.put("r_fuse", 40.01, 11.4, E, mnt); P.put("hs_tires", 40.7, 11.8, 0);
+    P.put("r_shelfMetal", 55.99, 7.6, Wr, { wall: 1 }); P.put("r_wallShelf", 55.99, 9.8, Wr, mnt); P.put("r_toolCart", 55.99, 10.4, Wr, { wall: 1 }); P.put("hs_tires", 54.9, 11.9, 0);
+    P.put("r_pipes", 45.6, 12.99, S_, mnt); P.deco("d_gascyl", 55.4, 5.6); P.deco("d_boxes", 41.0, 6.0); P.put("hs_bin", 46.0, 12.4, 0);
+    P.put("r_workbench", 43.4, 8.6, N, { K: 1.5 }); P.put("r_wheelbarrow", 44.6, 11.2, .3); P.put("r_drums", 41.0, 4.2, E, { wall: 1 }); P.put("hs_tires", 53.6, 9.2, 0); P.put("r_bicycle", 55.99, 4.6, Wr, { wall: 1 });
+    P.light(49.4, 7.0, 1.7, .35, .9, .95, 1); P.light(43.4, 8.6, 1.2, .25, 1, .9, .7);
+  });
+}
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsRooms2(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("hsRooms2", e); } return r; })(setupTasks);
 </script>
 <script>
 // ===== js/68-di-dong.js =====
