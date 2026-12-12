@@ -1394,8 +1394,9 @@ void main(){
   vec3 base = pow(tc.rgb, vec3(2.2)); if (pb) base *= mix(.35, 1., tr.r);
   if (pb && uDay < .5) { vec3 wp = vPos * vec3(1.7, 2.3, 1.7); float g1 = vn3(wp), g2 = vn3(wp * 3.1 + 7.), g3 = vn3(wp * .45 + 3.);   // bản 123: bật 3D vẫn cũ kỹ — ố mốc, loang bẩn, chảy nước, vết máu khô
     float grime = smoothstep(.35, .8, g1 * .6 + g2 * .4) * .55 + smoothstep(.55, .9, g3) * .3; float drip = smoothstep(.7, .95, vn3(vec3(vPos.x * 6., vPos.y * .35, vPos.z * 6.))) * (sf ? 1. : 0.) * step(.1, abs(Nn.y) < .5 ? 1. : 0.);
-    base *= .68 * (1. - grime * .6) * (1. - drip * .35); base = mix(base, base * vec3(.95, .85, .65), .35);
-    float bs = smoothstep(.82, .93, vn3(wp * .7 + 11.)) * (sf ? 1. : .4); base = mix(base, vec3(.11, .012, .008), bs * .7); }
+    base *= .55 * (1. - grime * .75) * (1. - drip * .5); base = mix(base, base * vec3(.9, .82, .6), .45); base = mix(base, base * vec3(.55, .65, .45), smoothstep(.6, .9, g3) * .35 * (sf ? 1. : 0.));   // ố vàng + mốc xanh
+    float bs = smoothstep(.78, .9, vn3(wp * .7 + 11.)) * (sf ? 1. : .4); base = mix(base, vec3(.1, .01, .006), bs * .8);
+    float sm = smoothstep(.86, .95, vn3(vec3(vPos.x * 2.2, vPos.y * .6, vPos.z * 2.2) + 23.)) * (sf ? 1. : 0.) * step(abs(Nn.y), .5); base = mix(base, vec3(.08, .005, .004), sm * .85); }   // vệt máu kéo dài trên tường
   if (uDay > 0.) { float bl = step(base.g * 2.4, base.r) * step(base.b * 2.4, base.r) * step(base.r, .5); vec3 cl = vec3(dot(base, vec3(.3, .59, .11))) * vec3(1.2, 1.1, .95) + .02; base = mix(base, cl, bl * uDay); }   // ngày xưa: chưa có vết máu
   float hgt = dot(texture(uTex, vec3(uv, vL), 2.5).rgb, vec3(.3,.59,.11));
   vec3 N = normalize(vN); if (pb && dot(N, uCam - vPos) < 0.) N = -N;
@@ -8126,7 +8127,7 @@ function scanBind() {
 
 // ---------- 6. ĐẶT MÔ HÌNH VÀO MAP ----------
 function scanPlan(s) {
-  if (!SCAN.gpu || !s.k || s.taken || s.open || s.broke) return null;
+  if (!SCAN.gpu || !s.k || s.taken || s.broke) return null;   // bản 131: mở tủ/ngăn kéo vẫn giữ mô hình 3D
   const pl = scanLayoutOf(s); if (!pl) return null; const { L, p } = pl;
   for (const q of p) if (!SCAN.models[SCAN_MODELS[q[0]]]) return null;   // thiếu một phần → dùng đồ vẽ bằng code
   return { L, p };
@@ -9322,7 +9323,7 @@ function useWeapon() {
   } else if (WPN.cur === "club") {
     if (!WPN.club || WPN.clubHP <= 0) return;
     WPN.cd = t + .8; wAnim("swing"); noise(.12, 500, .2, .5);
-    const h = wTarget(1.75, .6);
+    const h = wTarget(1.0, .42);   // bản 130: gậy chỉ trúng khi ma ở sát trước mặt (~2 m)
     if (h) {
       knockOut(h.i, c.club, "club"); WPN.clubHP--; noise(.1, 90, .9, .6); noise(.25, 1400, .4, .8, .02); rumble?.([120], .8);
       if (WPN.clubHP <= 0) { WPN.club = 0; WPN.cur = WPN.gun ? "gun" : "none"; say(`BỐP! Nó choáng váng ${c.club} giây... nhưng cây gậy cũng gãy làm đôi rồi.`); }
@@ -15556,9 +15557,11 @@ function hsClearArch() { for (const id of ["t1", "t2"]) { const f = FLOORS[id]; 
   const keepQ = q => q.act || q.kind || q.tk || q.tkind || /^sx_|door|task/.test(q.k || "") || q.t === "bulb"; f.sprites = f.sprites.filter(q => !(inA(q) && !keepQ(q) && (q.k !== "r_col" || q.solid))); } }
 setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsClearArch(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("arch", e); } return r; })(setupTasks);
 // bản 121: khi bật "Đồ họa 3D thật", giấy dán tường chung của nhà 13 cũng được thay bằng vật liệu 3D giấy dán tường cũ (trước đây không có ánh xạ nên tường giữ nguyên)
-Object.assign(SCAN_SURF, { hsWall: "beige_wall_002", hsWallB: "beige_wall_002", hVinyl: "old_linoleum_flooring_01", scExtWin: "painted_plaster_wall", scExtPl: "painted_plaster_wall", hsGarage: "corrugated_iron_03" });
+Object.assign(SCAN_SURF, { hsWall: "painted_plaster_wall", hsWallB: "painted_plaster_wall", hVinyl: "old_linoleum_flooring_01", scExtWin: "painted_plaster_wall", scExtPl: "painted_plaster_wall", hsGarage: "corrugated_iron_03" });
 // bản 122: vào game không có nhạc nền — nhạc chỉ phát ở menu / giao diện ngoài
-Music.start = (o => function (map) { if (map !== "menu") { try { this.stop(); } catch (e) {} this.cfg = null; return; } return o.apply(this, arguments); })(Music.start);
+// bản 129: trong game KHÔNG có nhạc nền (tắt lớp nền trầm + giai điệu), nhưng GIỮ tiếng hù: tiếng "vút" dựng tóc gáy, âm thanh môi trường rùng rợn,
+// tiếng rít căng thẳng khi ma lại gần và tiếng dồn dập khi bị rượt
+Music.start = (o => function (map) { const r = o.apply(this, arguments); if (map !== "menu") { try { clearInterval(this.sTimer); this.song = null; if (this.sg) this.sg.gain.value = 0; if (this.dgn) this.dgn.gain.value = 0; } catch (e) {} } return r; })(Music.start);
 setupTasks = (o => function () { VISITED.m = {}; return o.apply(this, arguments); })(setupTasks);
 // ===== bản 122: THƯ VIỆN nhà 13 làm lại bằng tay — giá sách âm tường phía bắc (giữ), 2 khối kệ sách 2 mặt hai bên lối giữa, bàn đọc dài có ghế + thảm ở lối giữa,
 // góc đọc sách (2 ghế bành, bàn tròn, đèn cây) phía tây nam, bàn viết + quả địa cầu phía đông nam; bỏ đồ lặp lộn xộn
@@ -16139,6 +16142,67 @@ function hsRooms4() {
   });
 }
 setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsRooms4(); hsFix127(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("hsRooms4", e); } return r; })(setupTasks);
+Music.update = (o => function (prox, chase) { const r = o.apply(this, arguments); if (this.map && this.map !== "menu" && ac) { const now = ac.currentTime; try { if (this.sg) this.sg.gain.setTargetAtTime(0, now, .3); if (this.dgn) this.dgn.gain.setTargetAtTime((this.ten || 0) * .1, now, .6); } catch (e) {} } return r; })(Music.update);
+
+// ===== bản 130: bật 3D — cửa và đồ gỗ cũng dùng vật liệu gỗ thật (Poly Haven) thay vì hình vẽ phẳng
+Object.assign(SCAN_SURF, { gdHouse: "dark_wooden_planks", gdFrame: "dark_wooden_planks", darkwood: "dark_wooden_planks" });
+scanNeeds = (o => function () { const r = o.apply(this, arguments); try { for (const k of ["gdHouse", "gdFrame", "darkwood"]) if (T[k] && SCAN_SURF[k] && !r.surf.includes(k)) r.surf.push(k); } catch (e) {} return r; })(scanNeeds);
+// =====================================================================
+// bản 131: NHÀ 13 = căn nhà đầy đủ nội thất bị bỏ hoang — đồ phủ vải chống bụi, ghế đổ, sách chất đống, khung ảnh rơi, cây khô, thùng đồ;
+// trần thạch cao ố vàng; tường quanh khung cửa cùng loại giấy dán tường với nhà; ESC lần 2 = chơi tiếp
+// =====================================================================
+Object.assign(RMETA, { hs_sheetSofa: [2.0, .95], hs_sheetChair: [.75, .75], hs_sheetTall: [1.0, .55], hs_sheetTable: [1.4, .9], hs_chairTip: [.0, .0], hs_books: [.0, .0], hs_frameFall: [.0, .0], hs_dplant: [.45, .45], hs_crate: [.6, .6] });
+buildPeopleTextures = (o => function () { const r = o.apply(this, arguments);
+  T.hsDust = tex(g => { R(g, 0, 0, 128, 128, "#b9b2a2"); for (let i = 0; i < 14; i++) R(g, 0, rnd() * 128, 128, 1 + rnd() * 3, "rgba(70,60,45,.18)"); for (let i = 0; i < 90; i++) R(g, rnd() * 128, rnd() * 128, 1 + rnd() * 4, 1 + rnd() * 4, "rgba(60,50,35,.22)"); for (let i = 0; i < 3; i++) R(g, rnd() * 110, rnd() * 110, 8 + rnd() * 14, 6 + rnd() * 10, "rgba(70,30,20,.25)"); });
+  T.hsCeil = tex(g => { R(g, 0, 0, 128, 128, "#9c937f"); for (let i = 0; i < 120; i++) R(g, rnd() * 128, rnd() * 128, 2 + rnd() * 6, 2 + rnd() * 6, "rgba(80,65,40,.12)");
+    g.strokeStyle = "rgba(50,40,28,.45)"; g.lineWidth = 1; for (let k = 0; k < 3; k++) { g.beginPath(); let x = rnd() * 128, y = rnd() * 128; g.moveTo(x, y); for (let i = 0; i < 6; i++) { x += (rnd() - .5) * 40; y += (rnd() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
+    const gr = g.createRadialGradient(64, 64, 4, 64, 64, 40); gr.addColorStop(0, "rgba(110,80,30,.35)"); gr.addColorStop(1, "rgba(110,80,30,0)"); g.fillStyle = gr; g.fillRect(rnd() * 40, rnd() * 40, 90, 90); });
+  T.hsBookC = tex(g => { const c = ["#5a1e1e", "#1e3a5a", "#2e4a26", "#5a4a1e", "#3a2a1a", "#6a5a4a"]; for (let x = 0; x < 128; x += 8) R(g, x, 0, 8, 128, c[(x / 8 * 7) % c.length]); for (let y = 0; y < 128; y += 21) R(g, 0, y, 128, 2, "rgba(0,0,0,.4)"); });
+  return r; })(buildPeopleTextures);
+furniture = (o => function (v, s) {
+  const K0 = s.k || ""; if (!/^hs_(sheetSofa|sheetChair|sheetTall|sheetTable|chairTip|books|frameFall|dplant|crate)$/.test(K0)) return o(v, s);
+  const f0 = facing(s.rot || 0), X = XF(s.x, s.base || 0, s.y, f0.c, f0.s, M), B = (a, b, c, d, e, g, m) => pbox(v, X, a, b, c, d, e, g, m), C = (x, z, y0, y1, r0, r1, n, m) => pcyl(v, X, x, z, y0, y1, r0, r1, n, m, m),
+    du = T.hsDust, D = T.darkwood || T.wood, sd = s.seed ?? ((s.x * 5.7 + s.y * 2.3) % 1), drape = (x0, z0, x1, z1, h) => { B(x0, h - .06, z0, x1, h, z1, du); B(x0 - .04, 0, z0 - .04, x1 + .04, h - .06, z0, du); B(x0 - .04, 0, z1, x1 + .04, h - .06, z1 + .04, du);
+      B(x0 - .04, 0, z0, x0, h - .06, z1, du); B(x1, 0, z0, x1 + .04, h - .06, z1, du); };
+  switch (K0) {
+    case "hs_sheetSofa": drape(-.98, -.45, .98, .45, .45); B(-.98, .45, -.45, .98, .9, -.2, du); B(-.98, .45, -.45, -.8, .66, .45, du); B(.8, .45, -.45, .98, .66, .45, du); for (const x of [-.6, 0, .6]) B(x - .3, .45, -.2, x + .3, .52, .43, du); break;   // sofa phủ vải
+    case "hs_sheetChair": drape(-.32, -.32, .32, .32, .47); B(-.32, .47, -.32, .32, 1.0, -.18, du); break;
+    case "hs_sheetTall": drape(-.5, 0, .5, .55, 1.9); B(-.4, 1.9, .1, .4, 1.96, .45, du); break;   // tủ cao phủ vải
+    case "hs_sheetTable": drape(-.7, -.45, .7, .45, .76); B(-.3, .76, -.15, .1, .95, .15, du); C(.35, .1, .76, 1.05, .1, .07, 8, du); break;
+    case "hs_chairTip": { const c = Math.cos(sd * 6), sn = Math.sin(sd * 6);   // ghế gỗ đổ nghiêng dưới sàn
+      for (const [a, b] of [[-.2, -.2], [.2, -.2]]) B(a - .02, 0, b - .02, a + .02, .04, b + .5, D); B(-.22, .04, -.22, .22, .09, .22, D); B(-.22, 0, .22, .22, .45, .27, D); B(-.2, .45, .22, .2, .9, .25, D); for (const a of [-.2, .2]) B(a - .02, .04, -.22, a + .02, .46, -.18, D); break; }
+    case "hs_books": { const cs = [T.hsRed, T.hsBlue, T.hsGrn, T.hsYel, D]; let y = 0; for (let i = 0; i < 5 + Math.floor(sd * 4); i++) { const w = .16 + (i % 3) * .03, a = (i * .7) % .3; B(-w + a * .1, y, -.12, w + a * .1, y + .045, .12, cs[i % 5]); y += .045; }
+      for (let i = 0; i < 3; i++) B(.3 + i * .05, 0, -.1, .34 + i * .05, .02, .14, cs[(i + 2) % 5]); B(-.45, 0, .2, -.15, .03, .42, T.paper || T.sheet); break; }
+    case "hs_frameFall": B(-.3, 0, 0, .3, .05, .4, D); B(-.27, .03, .03, .27, .055, .37, T.dark || D); B(.4, 0, .1, .7, .3, .13, D); break;   // khung ảnh rơi + tranh dựa tường
+    case "hs_dplant": C(0, 0, 0, .3, .12, .15, 10, T.potT || T.hsRed); C(0, 0, .29, .31, .14, .14, 10, T.dark || D); for (let i = 0; i < 6; i++) { const a = i * 1.1 + sd * 3; pcyl(v, X, Math.cos(a) * .04, Math.sin(a) * .04, .3, .6 + (i % 3) * .12, .012, .006, 4, D, D); } break;   // cây khô
+    case "hs_crate": B(-.3, 0, -.3, .3, .55, .3, T.hsBoxC || D); B(-.25, .55, -.25, .2, .9, .2, T.hsBoxC || D); break;
+  }
+})(furniture);
+function hsAbandon() {
+  if (MAPID !== "house") return; const a = FLOORS.t1, b = FLOORS.t2; if (!a || !b) return;
+  // trần + tường quanh khung cửa đồng bộ
+  for (const f of [a, b]) { for (const rm of f.room) if (rm) { rm.ceil = T.hsCeil; if (!/tile|Tile/.test(Object.keys(T).find(k => T[k] === (Array.isArray(rm.wall) ? rm.wall[0] : rm.wall)) || "")) rm.wall = [T.hsWall, T.hsWallB]; }
+    f.ceil = T.hsCeil; for (const s of f.sprites) if (s.k === "sc_door") { s.wc = "~"; s.lt = T.hsWall; if (s.g3) { s.tA = T.hsWall; s.tB = T.hsWall; } } }
+  // lấp giữa phòng: đồ phủ vải, ghế đổ, sách, khung ảnh rơi, cây khô, thùng — theo loại phòng, càng rộng càng nhiều
+  const R = (f, box, tag, list, dens = 7) => hsRoomBuild(f, box, tag, P => {
+    const [x0, y0, x1, y1] = box, area = (x1 - x0 + 1) * (y1 - y0 + 1), want = Math.round(area / dens); let i = 0, n = 0;
+    for (let tries = 0; tries < want * 8 && n < want; tries++) { const x = x0 + .9 + Math.random() * (x1 - x0 - .8), y = y0 + .9 + Math.random() * (y1 - y0 - .8);
+      if (f.sprites.some(q => !q.taken && q.k !== "r_rug" && q.k !== "web" && (q.solid || /^r_|^hs_|^d_|^sc_|task|^sx_/.test(q.k || "")) && Math.hypot(q.x - x, q.y - y) < (q.k === "sc_door" ? 1.8 : 1.15))) continue;
+      const k = list[i % list.length]; i++; const small = /chairTip|books|frameFall/.test(k); if (P.put(k, x, y, Math.random() * 6.28, small ? { noCol: 1, exact: 1 } : { exact: 1 })) n++; }
+  });
+  const LV = ["hs_sheetChair", "hs_books", "hs_sheetSofa", "hs_chairTip", "hs_dplant", "hs_frameFall", "hs_sheetTable", "hs_crate"];
+  R(a, [2, 22, 12, 26], "ab_liv", LV); R(a, [2, 28, 6, 34], "ab_work", ["hs_books", "hs_chairTip", "hs_crate", "hs_frameFall"]); R(a, [8, 28, 12, 34], "ab_fun", LV); R(a, [2, 15, 7, 21], "ab_livL", ["hs_sheetChair", "hs_books", "hs_dplant"]);
+  R(a, [24, 22, 33, 28], "ab_hall", ["hs_sheetChair", "hs_chairTip", "hs_crate", "hs_dplant", "hs_sheetTable", "hs_frameFall"], 6); R(a, [24, 30, 33, 33], "ab_front", ["hs_crate", "hs_sheetChair", "hs_chairTip", "hs_frameFall", "hs_dplant"], 5);
+  R(a, [15, 2, 22, 10], "ab_din", ["hs_chairTip", "hs_sheetChair", "hs_frameFall", "hs_crate"], 8); R(a, [44, 26, 55, 36], "ab_ks", ["hs_crate", "hs_crate", "hs_sheetChair"], 7);
+  R(b, [32, 24, 40, 34], "ab_bed", ["hs_sheetChair", "hs_books", "hs_crate", "hs_chairTip", "hs_frameFall"] ); R(b, [42, 24, 45, 34], "ab_clo", ["hs_crate", "hs_books"], 6);
+  R(b, [2, 24, 11, 33], "ab_linh", ["hs_books", "hs_crate", "hs_chairTip", "hs_frameFall"], 8); R(b, [14, 26, 24, 33], "ab_play", ["hs_crate", "hs_books", "hs_chairTip"], 9);
+  R(b, [20, 12, 29, 22], "ab_land", ["hs_sheetChair", "hs_crate", "hs_frameFall", "hs_dplant"] , 6); R(b, [2, 2, 14, 9], "ab_lib", ["hs_books", "hs_books", "hs_chairTip", "hs_crate"], 6);
+}
+setupTasks = (o => function () { const r = o.apply(this, arguments); try { if (MAPID === "house") { hsAbandon(); hsFix127(); for (const id of ["t1", "t2"]) if (FLOORS[id]) buildFloorMesh(FLOORS[id]); } } catch (e) { console.warn("hsAbandon", e); } return r; })(setupTasks);
+// ESC lần nữa khi đang tạm dừng → chơi tiếp
+window.addEventListener("keydown", e => { if (e.key !== "Escape" || !S.started || !S.menuPause || S.ending) return; const p = $("pause"), st = $("settings"); if (!p || p.classList.contains("hidden") || (st && !st.classList.contains("hidden"))) return;
+  if (Date.now() - (OVL.pauseT || 0) < 350) return; e.preventDefault(); e.stopImmediatePropagation(); resumeGame(); }, true);
+pauseGame = (o => function () { const r = o.apply(this, arguments); OVL.pauseT = Date.now(); return r; })(pauseGame);
 </script>
 <script>
 // ===== js/68-di-dong.js =====
